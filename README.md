@@ -16,7 +16,7 @@ The repository currently contains the **backend MVP** (FastAPI + SQLAlchemy + My
 | Database | MySQL 8.x (PyMySQL driver) |
 | Validation | Pydantic v2 |
 | Authentication | OAuth2 Password Flow + JWT (`python-jose`) |
-| Password Hashing | Passlib + Bcrypt |
+| Password Hashing | Bcrypt |
 | Testing | Pytest + pytest-cov |
 | Config | python-dotenv |
 

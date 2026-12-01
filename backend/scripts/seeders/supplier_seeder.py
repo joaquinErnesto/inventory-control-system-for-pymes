@@ -56,6 +56,13 @@ def seed_suppliers(db: Session) -> None:
             "email": "sales@freshdairy.cu",
             "address": "Guantánamo",
         },
+        {
+            "name": "Baracoa Local Logistics",
+            "contact_person": "Yolanda Ramírez",
+            "phone": "+53 555-1006",
+            "email": "logistics@baracoa.cu",
+            "address": "Baracoa",
+        },
     ]
 
     for supplier_data in suppliers:

@@ -36,14 +36,6 @@ async def lifespan(app: FastAPI):
     Base.metadata.create_all(bind=engine)
     yield
 
-app = FastAPI(
-    title="Inventory Control MVP API",
-    description="Backend API for the Baracoa Inventory Control System",
-    version="1.0.0",
-    lifespan=lifespan,
-)
-
-
 # ==================================================
 # FASTAPI APPLICATION
 # ==================================================
@@ -52,6 +44,7 @@ app = FastAPI(
     title="Inventory Control MVP API",
     description="Backend API for the Baracoa Inventory Control System",
     version="1.0.0",
+    lifespan=lifespan,
 )
 
 app.add_middleware(

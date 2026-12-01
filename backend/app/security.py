@@ -1,8 +1,8 @@
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
+import bcrypt
 from jose import JWTError, jwt
-from passlib.context import CryptContext
 
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
@@ -10,20 +10,19 @@ from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
 
 from app.config import settings
-
-from app.config import settings
 from app.database import get_db
 from app.models import core as models
 from app.schemas.core import TokenData
+
 
 # ===================================================
 # Password Hashing
 # ===================================================
 
-pwd_context = CryptContext(
-    schemes=["bcrypt"],
-    deprecated="auto"
-)
+# bcrypt only uses the first 72 bytes of a password. Truncating explicitly
+# keeps hashing/verification working on bcrypt >= 4.1, which raises a
+# ValueError instead of silently truncating.
+BCRYPT_MAX_BYTES = 72
 
 # ===================================================
 # OAuth2
@@ -37,18 +36,31 @@ oauth2_scheme = OAuth2PasswordBearer(
 # Password Utilities
 # ===================================================
 
+def _password_bytes(password: str) -> bytes:
+    return password.encode("utf-8")[:BCRYPT_MAX_BYTES]
+
+
 def get_password_hash(password: str) -> str:
-    return pwd_context.hash(password)
+    return bcrypt.hashpw(
+        _password_bytes(password),
+        bcrypt.gensalt()
+    ).decode("utf-8")
 
 
 def verify_password(
     plain_password: str,
     hashed_password: str
 ) -> bool:
-    return pwd_context.verify(
-        plain_password,
-        hashed_password
-    )
+    if not hashed_password:
+        return False
+
+    try:
+        return bcrypt.checkpw(
+            _password_bytes(plain_password),
+            hashed_password.encode("utf-8")
+        )
+    except ValueError:
+        return False
 
 # ===================================================
 # JWT Creation

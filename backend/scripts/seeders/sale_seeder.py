@@ -59,22 +59,22 @@ def seed_sales(db: Session) -> None:
     )
     
     # Get the Customers
-    alice = get_one(
+    juan = get_one(
         db,
         Customer,
-        name="Alice Johnson",
+        name="Juan Pérez",
     )
 
-    george = get_one(
+    maria = get_one(
         db,
         Customer,
-        name="George Thompson",
+        name="María Rodríguez",
     )
 
-    julia = get_one(
+    carlos = get_one(
         db,
         Customer,
-        name="Julia Roberts",
+        name="Carlos Gómez",
     )
     
     # Get the Products the Customers gotta buy
@@ -108,7 +108,7 @@ def seed_sales(db: Session) -> None:
         {
             "user": admin,
             "sale": SaleCreate(
-                customer_id=alice.id,
+                customer_id=juan.id,
                 payment_method=PaymentMethod.CASH,
                 payment_status=PaymentStatus.PAID,
                 items=[
@@ -129,7 +129,7 @@ def seed_sales(db: Session) -> None:
         {
             "user": employee,
             "sale": SaleCreate(
-                customer_id=george.id,
+                customer_id=maria.id,
                 payment_method=PaymentMethod.CARD,
                 payment_status=PaymentStatus.PAID,
                 items=[
@@ -150,7 +150,7 @@ def seed_sales(db: Session) -> None:
         {
             "user": admin,
             "sale": SaleCreate(
-                customer_id=julia.id,
+                customer_id=carlos.id,
                 payment_method=PaymentMethod.TRANSFER,
                 payment_status=PaymentStatus.PAID,
                 items=[
