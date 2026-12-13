@@ -1,3 +1,4 @@
+from datetime import date
 from decimal import Decimal
 
 from app.models.core import (
@@ -402,6 +403,182 @@ def test_get_inventory_batches_pagination(
     
 
 # ==================================================
+# GET INVENTORY BATCHES FILTERS (B2 / FR-SALES-01)
+# ==================================================
+
+def test_get_inventory_batches_filter_by_product(
+    client,
+    admin_headers,
+    inventory_batch_factory,
+    product_factory,
+):
+    """
+    B2: `GET /batches?product_id=` returns only the requested product.
+    """
+
+    product = product_factory()
+    other_product = product_factory()
+
+    expected_batch = inventory_batch_factory(product=product)
+    inventory_batch_factory(product=other_product)
+
+    response = client.get(
+        f"/api/v1/batches/?product_id={product.id}",
+        headers=admin_headers,
+    )
+
+    assert response.status_code == 200
+
+    body = response.json()
+
+    assert body["pagination"]["total_items"] == 1
+    assert [item["id"] for item in body["data"]] == [expected_batch.id]
+    assert body["data"][0]["product_id"] == product.id
+
+
+def test_get_inventory_batches_filter_by_supplier(
+    client,
+    admin_headers,
+    inventory_batch_factory,
+    supplier_factory,
+):
+    """
+    B2: `GET /batches?supplier_id=` returns only the requested supplier.
+    """
+
+    supplier = supplier_factory()
+    other_supplier = supplier_factory()
+
+    expected_batch = inventory_batch_factory(supplier=supplier)
+    inventory_batch_factory(supplier=other_supplier)
+
+    response = client.get(
+        f"/api/v1/batches/?supplier_id={supplier.id}",
+        headers=admin_headers,
+    )
+
+    assert response.status_code == 200
+
+    body = response.json()
+
+    assert body["pagination"]["total_items"] == 1
+    assert [item["id"] for item in body["data"]] == [expected_batch.id]
+    assert body["data"][0]["supplier_id"] == supplier.id
+
+
+def test_get_inventory_batches_filter_has_stock(
+    client,
+    admin_headers,
+    inventory_batch_factory,
+):
+    """
+    B2: `has_stock=true` is the sellable-batch filter used by the POS.
+    """
+
+    with_stock = inventory_batch_factory(current_quantity=5)
+    without_stock = inventory_batch_factory(current_quantity=0)
+
+    response = client.get(
+        "/api/v1/batches/?has_stock=true",
+        headers=admin_headers,
+    )
+
+    assert response.status_code == 200
+
+    body = response.json()
+
+    assert body["pagination"]["total_items"] == 1
+    assert [item["id"] for item in body["data"]] == [with_stock.id]
+
+    response = client.get(
+        "/api/v1/batches/?has_stock=false",
+        headers=admin_headers,
+    )
+
+    assert response.status_code == 200
+
+    body = response.json()
+
+    assert body["pagination"]["total_items"] == 1
+    assert [item["id"] for item in body["data"]] == [without_stock.id]
+
+
+def test_get_inventory_batches_filter_expires_before(
+    client,
+    admin_headers,
+    inventory_batch_factory,
+):
+    """
+    B2: `expires_before` is inclusive and ignores batches without expiration.
+    """
+
+    before = inventory_batch_factory(
+        expiration_date=date(2026, 12, 1),
+    )
+    on_boundary = inventory_batch_factory(
+        expiration_date=date(2026, 12, 15),
+    )
+    inventory_batch_factory(
+        expiration_date=date(2026, 12, 31),
+    )
+    inventory_batch_factory(expiration_date=None)
+
+    response = client.get(
+        (
+            "/api/v1/batches/?expires_before=2026-12-15"
+            "&sort=expiration_date&order=asc"
+        ),
+        headers=admin_headers,
+    )
+
+    assert response.status_code == 200
+
+    body = response.json()
+
+    assert body["pagination"]["total_items"] == 2
+    assert [item["id"] for item in body["data"]] == [
+        before.id,
+        on_boundary.id,
+    ]
+
+
+def test_get_inventory_batches_filter_product_with_stock(
+    client,
+    admin_headers,
+    inventory_batch_factory,
+    product_factory,
+):
+    """
+    B2: the POS combines `product_id` and `has_stock=true`.
+    """
+
+    product = product_factory()
+    other_product = product_factory()
+
+    sellable = inventory_batch_factory(
+        product=product,
+        current_quantity=7,
+    )
+    inventory_batch_factory(product=product, current_quantity=0)
+    inventory_batch_factory(product=other_product, current_quantity=9)
+
+    response = client.get(
+        (
+            f"/api/v1/batches/?product_id={product.id}"
+            "&has_stock=true"
+        ),
+        headers=admin_headers,
+    )
+
+    assert response.status_code == 200
+
+    body = response.json()
+
+    assert body["pagination"]["total_items"] == 1
+    assert [item["id"] for item in body["data"]] == [sellable.id]
+
+
+# ==================================================
 # GET INVENTORY BATCHES SORT ASC
 # ==================================================
 
@@ -714,3 +891,52 @@ def test_delete_inventory_batch_validation_error(
     assert body["success"] is False
 
     assert body["message"] == "Validation error."
+
+# ==================================================
+# OPENAPI CONTRACT (SA-14 / B2)
+# ==================================================
+
+def _non_null_schema(parameter: dict) -> dict:
+    """
+    Returns the concrete schema of an optional query parameter, skipping the
+    `{"type": "null"}` variant FastAPI adds for `Optional[...]`.
+    """
+
+    schema = parameter["schema"]
+
+    if "anyOf" not in schema:
+        return schema
+
+    return next(
+        variant for variant in schema["anyOf"] if variant["type"] != "null"
+    )
+
+
+def test_batches_filters_are_exposed_in_openapi(client):
+    """
+    SA-14: the filters consumed by the POS and the inventory UI exist in the
+    OpenAPI contract of `GET /batches`.
+    """
+
+    response = client.get("/openapi.json")
+
+    assert response.status_code == 200
+
+    parameters = (
+        response.json()["paths"]["/api/v1/batches/"]["get"]["parameters"]
+    )
+    by_name = {parameter["name"]: parameter for parameter in parameters}
+
+    assert {"product_id", "supplier_id", "has_stock", "expires_before"} <= set(
+        by_name
+    )
+
+    for name in ("product_id", "supplier_id"):
+        assert by_name[name]["required"] is False
+        assert _non_null_schema(by_name[name])["type"] == "integer"
+
+    assert by_name["has_stock"]["required"] is False
+    assert _non_null_schema(by_name["has_stock"])["type"] == "boolean"
+
+    assert by_name["expires_before"]["required"] is False
+    assert _non_null_schema(by_name["expires_before"])["format"] == "date"

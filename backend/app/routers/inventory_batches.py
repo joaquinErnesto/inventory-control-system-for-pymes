@@ -1,3 +1,5 @@
+from datetime import date
+
 from fastapi import (
     APIRouter, 
     Depends,  
@@ -7,7 +9,7 @@ from fastapi import (
 )
 
 from sqlalchemy.orm import Session
-from typing import List
+from typing import List, Optional
 
 from app.database import get_db
 from app.schemas import core as schemas
@@ -93,8 +95,9 @@ def create_stock_batch(
     summary="List inventory batches",
     description=(
         "Returns a paginated list of inventory batches. "
-        "Results can be sorted by received date, expiration date, "
-        "quantity, cost price, or selling price."
+        "Supports filtering by product, supplier, stock availability and "
+        "expiration date. Results can be sorted by received date, expiration "
+        "date, quantity, cost price, or selling price."
     ),
     response_model=responses.PaginatedResponse[List[schemas.InventoryBatchResponse]],
     responses={
@@ -131,7 +134,31 @@ def get_all_batches(
     order: schemas.SortOrder = Query(
         default=schemas.SortOrder.DESC,
         description="Sort direction."
-    )
+    ),
+    product_id: Optional[int] = Query(
+        default=None,
+        gt=0,
+        description="Only return batches for this product."
+    ),
+    supplier_id: Optional[int] = Query(
+        default=None,
+        gt=0,
+        description="Only return batches from this supplier."
+    ),
+    has_stock: Optional[bool] = Query(
+        default=None,
+        description=(
+            "When true, only return batches with current_quantity > 0. "
+            "When false, only return batches with no available stock."
+        ),
+    ),
+    expires_before: Optional[date] = Query(
+        default=None,
+        description=(
+            "Only return batches whose expiration_date is on or before "
+            "this date (inclusive)."
+        ),
+    ),
 ):
     """
     Retrieve all inventory batches.
@@ -143,6 +170,10 @@ def get_all_batches(
         limit=limit,
         sort=sort,
         order=order,
+        product_id=product_id,
+        supplier_id=supplier_id,
+        has_stock=has_stock,
+        expires_before=expires_before,
     )
 
     return responses.PaginatedResponse(

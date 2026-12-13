@@ -40,11 +40,86 @@ async def lifespan(app: FastAPI):
 # FASTAPI APPLICATION
 # ==================================================
 
+OPENAPI_TAGS = [
+    {
+        "name": "Authentication",
+        "description": (
+            "Obtain a JWT access token. Every business endpoint requires "
+            "the Bearer token and validates the user's role."
+        ),
+    },
+    {
+        "name": "Categories",
+        "description": "Inventory taxonomy used to group products.",
+    },
+    {
+        "name": "Products",
+        "description": (
+            "Product catalog: SKUs, units of measure, base prices and "
+            "minimum stock thresholds."
+        ),
+    },
+    {
+        "name": "Suppliers",
+        "description": "Supplier records linked to received inventory batches.",
+    },
+    {
+        "name": "Users",
+        "description": (
+            "Application users and their roles: administrator or employee."
+        ),
+    },
+    {
+        "name": "Inventory Batches",
+        "description": (
+            "Physical stock arrivals. Each batch carries its own quantity, "
+            "cost and expiration date."
+        ),
+    },
+    {
+        "name": "Customers",
+        "description": "Customer records referenced by sales.",
+    },
+    {
+        "name": "Sales",
+        "description": (
+            "Sales processing. Stock is deducted FEFO/FIFO across active "
+            "batches and every movement is recorded in the ledger."
+        ),
+    },
+    {
+        "name": "Loss Logs",
+        "description": (
+            "Register inventory losses such as damage, expiration or "
+            "shrinkage against a specific batch."
+        ),
+    },
+    {
+        "name": "Reports",
+        "description": (
+            "Read-only business reports: low stock, expiring inventory, "
+            "sales performance and the audit trail of a batch."
+        ),
+    },
+    {
+        "name": "Inventory Transactions",
+        "description": (
+            "Immutable ledger of every stock movement, with summaries "
+            "and today's activity."
+        ),
+    },
+    {
+        "name": "System",
+        "description": "Service metadata and database health checks.",
+    },
+]
+
 app = FastAPI(
     title="Inventory Control MVP API",
     description="Backend API for the Baracoa Inventory Control System",
     version="1.0.0",
     lifespan=lifespan,
+    openapi_tags=OPENAPI_TAGS,
 )
 
 app.add_middleware(
@@ -89,7 +164,8 @@ register_exception_handlers(app)
 
 @app.get(
     "/",
-    response_model=responses.MessageResponse
+    response_model=responses.MessageResponse,
+    tags=["System"]
 )
 def read_root():
     return responses.MessageResponse(
@@ -103,7 +179,8 @@ def read_root():
 
 @app.get(
     "/health/db",
-    response_model=responses.MessageResponse
+    response_model=responses.MessageResponse,
+    tags=["System"]
 )
 def check_db_health(
     db: Session = Depends(get_db)

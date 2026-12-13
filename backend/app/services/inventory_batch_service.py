@@ -1,3 +1,5 @@
+from datetime import date
+
 from sqlalchemy.orm import Session, Query
 
 from fastapi import HTTPException
@@ -129,7 +131,19 @@ def list_inventory_batches(
     limit: int,
     sort: str,
     order: schemas.SortOrder,
+    product_id: int | None = None,
+    supplier_id: int | None = None,
+    has_stock: bool | None = None,
+    expires_before: date | None = None,
 ) -> tuple[list[models.InventoryBatch], PaginationMeta]:
+    """
+    Lists inventory batches with the filters exposed by `GET /batches`.
+
+    `has_stock=True` keeps batches with `current_quantity > 0`, which is the
+    definition the POS needs for sellable batches. `expires_before` is
+    inclusive so a batch expiring on the requested date is still returned.
+    """
+
     allowed_sort_fields = {
         "received_date": models.InventoryBatch.received_date,
         "expiration_date": models.InventoryBatch.expiration_date,
@@ -139,7 +153,31 @@ def list_inventory_batches(
     }
 
     query = db.query(models.InventoryBatch)
-    
+
+    if product_id is not None:
+        query = query.filter(
+            models.InventoryBatch.product_id == product_id
+        )
+
+    if supplier_id is not None:
+        query = query.filter(
+            models.InventoryBatch.supplier_id == supplier_id
+        )
+
+    if has_stock is True:
+        query = query.filter(
+            models.InventoryBatch.current_quantity > 0
+        )
+    elif has_stock is False:
+        query = query.filter(
+            models.InventoryBatch.current_quantity <= 0
+        )
+
+    if expires_before is not None:
+        query = query.filter(
+            models.InventoryBatch.expiration_date <= expires_before
+        )
+
     query = apply_sorting(
         query=query,
         sort=sort,
