@@ -80,6 +80,19 @@ describe('Dialog', () => {
     expect(accept).toHaveFocus()
   })
 
+  it('FR-UI-09: el diálogo y el fondo usan las animaciones compartidas', async () => {
+    const user = userEvent.setup()
+
+    render(<Harness />)
+
+    await user.click(screen.getByRole('button', { name: 'Abrir' }))
+
+    expect(screen.getByRole('dialog')).toHaveClass('motion-dialog')
+    expect(
+      document.querySelector('.motion-backdrop'),
+    ).toBeInTheDocument()
+  })
+
   it('FR-UI-05: respeta el foco inicial solicitado', async () => {
     render(<Harness focusField />)
 

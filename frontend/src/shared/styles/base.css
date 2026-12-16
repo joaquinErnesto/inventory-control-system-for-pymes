@@ -39,6 +39,92 @@
 }
 
 /*
+ * `FR-UI-09`: shared motion system. Route changes, dialog opening and button
+ * feedback use short CSS animations (150–250 ms) with no animation libraries.
+ */
+@keyframes motion-route-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes motion-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes motion-fade-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+.motion-route {
+  animation: motion-route-in 200ms ease-out both;
+}
+
+.motion-dialog {
+  animation: motion-dialog-in 180ms ease-out both;
+}
+
+.motion-backdrop {
+  animation: motion-fade-in 150ms ease-out both;
+}
+
+.motion-button {
+  transition:
+    transform 150ms ease,
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease,
+    opacity 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.motion-button:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  .motion-route,
+  .motion-dialog,
+  .motion-backdrop {
+    animation: none !important;
+    transform: none !important;
+  }
+
+  .motion-button:active:not(:disabled) {
+    transform: none !important;
+  }
+}
+
+/*
  * `FR-SALES-07`: the receipt prints on A4 or on a ticket without the app
  * chrome. Actions opt out with `print:hidden`; these rules only make the sheet
  * legible and keep the colours readable on paper.

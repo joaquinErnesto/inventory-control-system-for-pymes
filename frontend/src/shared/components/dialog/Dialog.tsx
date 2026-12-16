@@ -119,7 +119,7 @@ export function Dialog({
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div
         aria-hidden="true"
-        className="absolute inset-0 bg-ink/40"
+        className="absolute inset-0 bg-ink/40 motion-backdrop"
         onClick={() => {
           if (!isPending) {
             onClose()
@@ -133,7 +133,7 @@ export function Dialog({
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={description ? descriptionId : undefined}
-        className="relative max-h-[calc(100vh-2rem)] w-full max-w-md overflow-y-auto rounded-[8px] border border-line bg-surface p-5 shadow-xl"
+        className="relative max-h-[calc(100vh-2rem)] w-full max-w-md overflow-y-auto rounded-[8px] border border-line bg-surface p-5 shadow-xl motion-dialog"
       >
         <div className="flex items-start justify-between gap-3">
           <h2 id={titleId} className="text-lg font-semibold text-ink">

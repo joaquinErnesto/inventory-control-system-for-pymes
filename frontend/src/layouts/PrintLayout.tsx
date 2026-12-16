@@ -8,7 +8,7 @@ import { Outlet } from 'react-router'
 export function PrintLayout() {
   return (
     <div className="min-h-dvh bg-paper print:min-h-0 print:bg-white">
-      <main className="mx-auto w-full max-w-[400px] px-6 py-10 print:max-w-none print:p-0">
+      <main className="mx-auto w-full max-w-[520px] px-6 py-10 print:max-w-none print:p-0">
         <Outlet />
       </main>
     </div>

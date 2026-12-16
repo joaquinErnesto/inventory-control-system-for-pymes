@@ -12,6 +12,8 @@ The repository contains the **backend MVP** (FastAPI + SQLAlchemy + MySQL) and t
 | --- | --- |
 | `application/backend/` | FastAPI API, SQLAlchemy models, pytest suite and `openapi.json` |
 | `application/frontend/` | React client, Vitest suite, Playwright E2E and contract tests |
+| `application/docs/` | Screenshots of the real UI, architecture diagram and deployment guide |
+| `docker-compose.yml` + `Dockerfile`s | Container stack for MySQL, API and nginx-served client |
 | `database/` | Entity-relationship diagram |
 | `stich/` | Visual references (mockups, never a data source) |
 | `SPEC.md` / `SPEC.en.md` | Product requirements, gaps, traceability and acceptance criteria |
@@ -26,6 +28,12 @@ npm run dev               # http://localhost:5173
 ```
 
 Quality gates: `npm run lint`, `npm run typecheck`, `npm run test`, `npm run test:coverage`, `npm run test:e2e` and `npm run build`. See `application/frontend/README.md` for details.
+
+### Screenshots, walkthrough, architecture and deployment
+
+- **Screenshots and walkthrough video** (captured from the running app against the seeded development database): [`docs/README.md`](docs/README.md) — screenshots in [`docs/screenshots`](docs/screenshots) and [`docs/walkthrough.webm`](docs/walkthrough.webm)
+- **Architecture diagram and layer notes**: [`docs/architecture.md`](docs/architecture.md)
+- **Deployment stack and environment variables**: [`docs/deployment.md`](docs/deployment.md) — `cp deploy.env.example .env && docker compose up -d --build`
 
 ---
 
@@ -251,4 +259,4 @@ Errors are normalized by the global exception handlers, returning `success: fals
 
 ## Status
 
-The MVP is feature-complete on both sides: the FastAPI backend with its pytest suite and the React client with its Vitest, contract, static-audit and Playwright suites. Remaining work is the Phase 10 polish (screenshots, architecture diagram, deployment, live demo and walkthrough video) plus the open backend gaps listed in `SPEC.md` §9.
+The MVP is feature-complete on both sides: the FastAPI backend with its pytest suite (521 tests) and the React client with its Vitest (117 files / 767 tests), contract, static-audit and Playwright (18 specs / 66 tests) suites. CI (`.github/workflows/frontend-quality.yml`) runs on GitHub Actions and passed on `master` (run `49758716269`). Screenshots and a silent walkthrough recording (`docs/walkthrough.webm`), the architecture diagram and the Docker Compose deployment configuration are in `docs/`. The Phase 10 polish also includes the shared CSS motion system (`FR-UI-09`) and role-aware global keyboard shortcuts (`FR-UI-10`). Still pending: a public live demo (needs a host and credentials). No backend gaps remain open (`SPEC.md` §9).

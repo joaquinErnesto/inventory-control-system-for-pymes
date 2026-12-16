@@ -1,6 +1,8 @@
 import type { PropsWithChildren } from 'react'
 import { Outlet } from 'react-router'
 import { UserMenu } from '../features/auth/components/UserMenu'
+import { KeyboardShortcuts } from '../shared/components/shortcuts/KeyboardShortcuts'
+import { RouteTransition } from '../shared/components/motion/RouteTransition'
 import { AppBreadcrumb } from '../shared/components/navigation/AppBreadcrumb'
 import { AppNavigation } from '../shared/components/navigation/AppNavigation'
 import { MobileMenu } from '../shared/components/navigation/MobileMenu'
@@ -41,11 +43,16 @@ export function AppLayout({ children }: PropsWithChildren) {
               <AppBreadcrumb />
             </div>
           </div>
-          <UserMenu />
+          <div className="flex items-center gap-2">
+            <KeyboardShortcuts />
+            <UserMenu />
+          </div>
         </header>
 
         <main className="min-h-dvh pt-16">
-          <div className="mx-auto w-full max-w-[1600px] p-6">{children ?? <Outlet />}</div>
+          <div className="mx-auto w-full max-w-[1600px] p-6">
+            <RouteTransition>{children ?? <Outlet />}</RouteTransition>
+          </div>
         </main>
       </div>
     </div>
