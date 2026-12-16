@@ -1,5 +1,5 @@
 import { http } from '../../../shared/api/http'
-import type { SortedListParams } from '../../../shared/api/queryKeys'
+import type { SearchParams, SortedListParams } from '../../../shared/api/queryKeys'
 import type {
   ApiListResponse,
   ApiSuccessResponse,
@@ -11,13 +11,26 @@ import type {
 } from '../types'
 
 /**
- * `FR-USR-01`: admin-only, paginated and sorted. The endpoint has no search
- * support usable from here (B6), so no search service is offered.
+ * `FR-USR-01`: admin-only, paginated and sorted.
  */
 export async function fetchUsers(
   params: SortedListParams,
 ): Promise<ApiListResponse<UserDto>> {
   const { data } = await http.get<ApiListResponse<UserDto>>('/users/', {
+    params,
+  })
+
+  return data
+}
+
+/**
+ * `FR-USR-04` / B6: server-side username search. The endpoint only accepts
+ * `q`, `skip` and `limit`, so no sorting parameters are sent.
+ */
+export async function searchUsers(
+  params: SearchParams,
+): Promise<ApiListResponse<UserDto>> {
+  const { data } = await http.get<ApiListResponse<UserDto>>('/users/search/', {
     params,
   })
 

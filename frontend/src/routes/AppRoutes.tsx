@@ -221,6 +221,26 @@ export const appRouteChildren: RouteObject[] = [
                   return { Component: SalesPerformanceReportPage }
                 },
               },
+              {
+                path: paths.reportsBatchAudit,
+                lazy: async () => {
+                  const { BatchAuditPickerPage } = await import(
+                    '../features/reports/pages/BatchAuditPickerPage'
+                  )
+
+                  return { Component: BatchAuditPickerPage }
+                },
+              },
+              {
+                path: paths.reportsBatchAuditDetail,
+                lazy: async () => {
+                  const { BatchAuditReportPage } = await import(
+                    '../features/reports/pages/BatchAuditReportPage'
+                  )
+
+                  return { Component: BatchAuditReportPage }
+                },
+              },
             ],
           },
           {

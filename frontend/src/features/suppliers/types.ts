@@ -9,6 +9,8 @@ export type SupplierDto = {
   address: string | null
   is_active: boolean
   created_at: string
+  batch_count: number
+  last_entry_at: string | null
 }
 
 export type SupplierPayload = {
@@ -29,7 +31,6 @@ export type SupplierRow = {
   address: string | null
   isActive: boolean
   activeLabel: string
-  // B7: `GET /suppliers` does not expose aggregates yet.
   batchesLabel: string
   lastEntryLabel: string
 }

@@ -12,7 +12,7 @@ export function ProductStatusBadge({ isActive }: ProductStatusBadgeProps) {
     <span
       className={cn(
         'inline-flex rounded-[4px] px-2 py-0.5 font-mono text-[11px] uppercase tracking-wide',
-        isActive === true && 'bg-success/10 text-success',
+        isActive === true && 'bg-success/10 text-[#1F5A42]',
         isActive === false && 'bg-muted/10 text-muted',
         isActive === null && 'text-muted',
       )}

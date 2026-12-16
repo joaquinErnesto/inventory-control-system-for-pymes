@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta
+from decimal import Decimal
 
 from app.models.core import InventoryBatch
 
@@ -35,6 +36,44 @@ def test_get_low_stock_report_success(
 
     assert item["product_id"] == low_stock_product.id
     assert item["product_name"] == low_stock_product.name
+
+
+def test_low_stock_report_includes_category_and_last_entry(
+    client,
+    admin_headers,
+    category_factory,
+    product_factory,
+    inventory_batch_factory,
+):
+    """
+    B7: each low-stock row carries the product category and the most
+    recent batch received_date.
+    """
+
+    category = category_factory(name="Perishables")
+    product = product_factory(
+        category=category,
+        name="Low Stock With Batch",
+        min_stock_threshold=10,
+    )
+    inventory_batch_factory(
+        product=product,
+        initial_quantity=3,
+        current_quantity=3,
+        received_date=datetime(2026, 2, 3, 8, 15),
+    )
+
+    response = client.get(
+        "/api/v1/reports/low-stock",
+        headers=admin_headers,
+    )
+
+    assert response.status_code == 200
+
+    item = response.json()["data"][0]
+
+    assert item["category_name"] == "Perishables"
+    assert item["last_entry_at"] == "2026-02-03T08:15:00"
 
 
 def test_low_stock_report_requires_authentication(
@@ -466,8 +505,18 @@ def test_expiring_soon_success(
 
     assert len(report) == 1
 
-    assert report[0]["batch_number"] == expiring_batch.batch_number
-    assert report[0]["current_quantity"] == expiring_batch.current_quantity
+    item = report[0]
+
+    # B4 / D-03: identifiers, supplier and prices let the report link to the
+    # batch and register a loss from the same row.
+    assert item["batch_id"] == expiring_batch.id
+    assert item["product_id"] == expiring_batch.product_id
+    assert item["product_name"] == expiring_batch.product.name
+    assert item["supplier"] == expiring_batch.supplier.name
+    assert item["batch_number"] == expiring_batch.batch_number
+    assert item["current_quantity"] == expiring_batch.current_quantity
+    assert Decimal(item["cost_price"]) == expiring_batch.cost_price
+    assert Decimal(item["selling_price"]) == expiring_batch.selling_price
 
 
 def test_expiring_soon_requires_authentication(

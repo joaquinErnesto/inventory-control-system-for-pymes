@@ -1,5 +1,5 @@
-from sqlalchemy import Column, Integer, String, Text, Boolean, Numeric, DateTime, Date, ForeignKey
-from sqlalchemy.orm import relationship
+from sqlalchemy import Column, Integer, String, Text, Boolean, Numeric, DateTime, Date, ForeignKey, select
+from sqlalchemy.orm import column_property, relationship
 from sqlalchemy.sql import func
 from app.database import Base
 
@@ -112,6 +112,26 @@ class InventoryBatch(Base):
     loss_logs = relationship("LossLog", back_populates="batch")
     transactions = relationship("InventoryTransaction", back_populates="batch", cascade="all, delete-orphan", passive_deletes=True)
 
+    # B3: display names resolved by the backend joins.
+    @property
+    def product_name(self):
+        return self.product.name
+
+    @property
+    def supplier_name(self):
+        return self.supplier.name if self.supplier else None
+
+
+# D-05/B1: product stock is the sum of the remaining quantity of all its
+# batches, the same definition used by the low-stock report and by sales.
+# Expired batches still count because the system keeps selling them (FEFO).
+Product.stock = column_property(
+    select(func.coalesce(func.sum(InventoryBatch.current_quantity), 0))
+    .where(InventoryBatch.product_id == Product.id)
+    .correlate_except(InventoryBatch)
+    .scalar_subquery()
+)
+
 
 # 7. Sales Table
 class Sale(Base):
@@ -130,6 +150,15 @@ class Sale(Base):
     customer = relationship("Customer", back_populates="sales")
     items = relationship("SaleItem", back_populates="sale", cascade="all, delete-orphan")
     transactions = relationship("InventoryTransaction", back_populates="sale")
+
+    # B3: display names resolved by the backend joins.
+    @property
+    def customer_name(self):
+        return self.customer.name if self.customer else None
+
+    @property
+    def employee_username(self):
+        return self.user.username
 
 
 # 8. Sale Items Table
@@ -166,8 +195,22 @@ class LossLog(Base):
     user = relationship("User", back_populates="losses_logged")
     transactions = relationship("InventoryTransaction", back_populates="loss")
 
+    # B3: display names resolved by the backend joins.
+    @property
+    def product_name(self):
+        return self.batch.product.name
+
+    @property
+    def batch_number(self):
+        return self.batch.batch_number
+
+    @property
+    def username(self):
+        return self.user.username
+
 
 # 10. Inventory Transactions Table
+# ==================================================
 class InventoryTransaction(Base):
     __tablename__ = "inventory_transactions"
 
@@ -188,3 +231,67 @@ class InventoryTransaction(Base):
     user = relationship("User", back_populates="transactions")
     sale = relationship("Sale", back_populates="transactions")
     loss = relationship("LossLog", back_populates="transactions")
+
+    # B3: display names resolved by the backend joins.
+    @property
+    def product_name(self):
+        return self.product.name
+
+    @property
+    def batch_number(self):
+        return self.batch.batch_number
+
+    @property
+    def username(self):
+        return self.user.username
+
+
+# ==================================================
+# B7: CATALOG AGGREGATES
+# ==================================================
+
+# Products belonging to a category, including inactive ones, so the count
+# matches the rows that block deleting the category.
+Category.product_count = column_property(
+    select(func.count(Product.id))
+    .where(Product.category_id == Category.id)
+    .correlate_except(Product)
+    .scalar_subquery()
+)
+
+Supplier.batch_count = column_property(
+    select(func.count(InventoryBatch.id))
+    .where(InventoryBatch.supplier_id == Supplier.id)
+    .correlate_except(InventoryBatch)
+    .scalar_subquery()
+)
+
+Supplier.last_entry_at = column_property(
+    select(func.max(InventoryBatch.received_date))
+    .where(InventoryBatch.supplier_id == Supplier.id)
+    .correlate_except(InventoryBatch)
+    .scalar_subquery()
+)
+
+# All registered sales count as purchases, whatever their payment status,
+# because the system keeps them as the customer's commercial history.
+Customer.purchase_count = column_property(
+    select(func.count(Sale.id))
+    .where(Sale.customer_id == Customer.id)
+    .correlate_except(Sale)
+    .scalar_subquery()
+)
+
+Customer.last_purchase_at = column_property(
+    select(func.max(Sale.sold_at))
+    .where(Sale.customer_id == Customer.id)
+    .correlate_except(Sale)
+    .scalar_subquery()
+)
+
+Customer.total_purchased = column_property(
+    select(func.coalesce(func.sum(Sale.total_amount), 0))
+    .where(Sale.customer_id == Customer.id)
+    .correlate_except(Sale)
+    .scalar_subquery()
+)

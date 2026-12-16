@@ -7,11 +7,7 @@ import { Button } from '../../../shared/components/ui/Button'
 import { buttonVariants } from '../../../shared/components/ui/buttonStyles'
 import { paths } from '../../../shared/constants/navigation'
 import { cn } from '../../../shared/lib/cn'
-import {
-  useBatchAudit,
-  useBatchDetail,
-  useBatchRelatedNames,
-} from '../hooks/useBatchDetail'
+import { useBatchAudit, useBatchDetail } from '../hooks/useBatchDetail'
 import { mapBatchAudit, mapBatchDetail } from '../mappers'
 
 function parseBatchId(value: string | undefined): number | null {
@@ -55,7 +51,6 @@ export function BatchDetailPage() {
   const batchId = parseBatchId(id)
   const batchQuery = useBatchDetail(batchId)
   const batch = batchQuery.data ? mapBatchDetail(batchQuery.data) : null
-  const { productName, supplierName } = useBatchRelatedNames(batchQuery.data)
 
   const canReadAudit = user ? can(user.role, 'reports:read') : false
   const audit = useBatchAudit(
@@ -117,8 +112,8 @@ export function BatchDetailPage() {
           </div>
 
           <dl className="grid gap-4 rounded-[8px] border border-line bg-surface p-5 sm:grid-cols-2">
-            <DetailRow label="Producto" value={productName ?? '—'} />
-            <DetailRow label="Proveedor" value={supplierName ?? '—'} />
+            <DetailRow label="Producto" value={batch.productName ?? '—'} />
+            <DetailRow label="Proveedor" value={batch.supplierName ?? '—'} />
             <DetailRow label="Vence" value={batch.expiresAt ?? '—'} />
             <DetailRow
               label="Cantidad inicial"

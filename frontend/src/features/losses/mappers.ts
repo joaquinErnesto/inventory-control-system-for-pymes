@@ -11,7 +11,6 @@ import { LOSS_REASONS } from './constants'
 import type {
   LossBatchDto,
   LossBatchOption,
-  LossCatalogNames,
   LossLogDto,
   LossProductDto,
   LossProductOption,
@@ -26,32 +25,25 @@ export function lossReasonLabel(value: string): string {
 }
 
 /**
- * `FR-LOSS-01` + `FR-LOSS-06`: B3 names are resolved with the catalogs. A
- * missing product, batch number or user renders as `—`; no name is invented.
+ * `FR-LOSS-01`: the backend joins the product, batch and user display names
+ * (B3). A missing name becomes `null` and the column renders `—`; no name is
+ * invented.
  */
 export function mapLosses(
   response: ApiListResponse<LossLogDto>,
-  names: LossCatalogNames,
 ): PageModel<LossRow> {
-  return mapPage(response, (loss) => {
-    const productId = names.batchProducts.get(loss.batch_id)
-
-    return {
-      id: loss.id,
-      loggedAt: formatDateTime(loss.logged_at),
-      productName:
-        productId === undefined
-          ? null
-          : (names.productNames.get(productId) ?? null),
-      batchLabel: names.batchNumbers.get(loss.batch_id) ?? null,
-      quantity: loss.quantity_lost,
-      quantityLabel: formatUnits(loss.quantity_lost),
-      reasonValue: loss.reason,
-      reason: lossReasonLabel(loss.reason),
-      userName: names.userNames.get(loss.user_id) ?? null,
-      notes: loss.notes?.trim() || null,
-    }
-  })
+  return mapPage(response, (loss) => ({
+    id: loss.id,
+    loggedAt: formatDateTime(loss.logged_at),
+    productName: loss.product_name?.trim() || null,
+    batchLabel: loss.batch_number?.trim() || null,
+    quantity: loss.quantity_lost,
+    quantityLabel: formatUnits(loss.quantity_lost),
+    reasonValue: loss.reason,
+    reason: lossReasonLabel(loss.reason),
+    userName: loss.username?.trim() || null,
+    notes: loss.notes?.trim() || null,
+  }))
 }
 
 /**

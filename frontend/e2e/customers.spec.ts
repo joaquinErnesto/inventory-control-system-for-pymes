@@ -17,7 +17,7 @@ let token = ''
 
 test.describe.configure({ mode: 'serial' })
 
-test.describe('Clientes: CRUD, búsqueda y agregados pendientes', () => {
+test.describe('Clientes: CRUD, búsqueda y agregados del catálogo', () => {
   test.afterAll(async ({ request }) => {
     token = token || (await apiLogin(request, ADMIN))
 
@@ -73,12 +73,12 @@ test.describe('Clientes: CRUD, búsqueda y agregados pendientes', () => {
       uiIdentification,
     )
 
-    // FR-CUST-03: Compras, Última compra and Total stay as em dash while B7 is
-    // open. Columns: Cliente, Identificación, Teléfono, Correo, Compras,
+    // FR-CUST-03: a new customer has 0 purchases, no last purchase and 0 total.
+    // Columns: Cliente, Identificación, Teléfono, Correo, Compras,
     // Última compra, Total (CUP).
-    await expect(createdRow.getByRole('cell').nth(4)).toHaveText('—')
+    await expect(createdRow.getByRole('cell').nth(4)).toHaveText('0')
     await expect(createdRow.getByRole('cell').nth(5)).toHaveText('—')
-    await expect(createdRow.getByRole('cell').nth(6)).toHaveText('—')
+    await expect(createdRow.getByRole('cell').nth(6)).toContainText('0,00')
 
     await createdRow
       .getByRole('button', { name: `Editar ${uiName}` })

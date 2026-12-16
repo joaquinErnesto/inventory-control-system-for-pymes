@@ -42,12 +42,7 @@ export function MovementsPage() {
     [filters, page, sort, order],
   )
 
-  const transactions = useTransactions(
-    params,
-    catalogs.productNames,
-    catalogs.batchNumbers,
-    catalogs.userNames,
-  )
+  const transactions = useTransactions(params)
 
   const rows = transactions.data?.items ?? []
   const pagination = transactions.data?.pagination ?? EMPTY_PAGINATION

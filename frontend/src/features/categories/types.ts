@@ -4,6 +4,7 @@ export type CategoryDto = {
   id: number
   name: string
   description: string | null
+  product_count: number
 }
 
 export type CategoryPayload = {
@@ -15,6 +16,5 @@ export type CategoryRow = {
   id: number
   name: string
   description: string | null
-  // B7: `GET /categories` does not expose a product count yet.
   productsLabel: string
 }

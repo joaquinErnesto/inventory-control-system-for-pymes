@@ -1,6 +1,7 @@
 import { http } from '../../../shared/api/http'
 import type {
   BatchListParams,
+  SaleListParams,
   SearchParams,
   SortedListParams,
 } from '../../../shared/api/queryKeys'
@@ -15,7 +16,6 @@ import type {
   SaleListDto,
   SalePayload,
   SaleReceiptDto,
-  SaleUserCatalogDto,
   SellableBatchDto,
 } from '../types'
 
@@ -64,11 +64,12 @@ export async function createSale(payload: SalePayload): Promise<SaleDto> {
 }
 
 /**
- * `FR-SALES-08`: paginated sales history. The backend sorts by `sold_at` or
- * `total_amount` only; no filter parameter exists yet (B5).
+ * `FR-SALES-08`: paginated sales history with the B5 server filters. The
+ * backend sorts by `sold_at` or `total_amount` and filters by customer,
+ * payment method, payment status and date range.
  */
 export async function fetchSales(
-  params: SortedListParams,
+  params: SaleListParams,
 ): Promise<ApiListResponse<SaleListDto>> {
   const { data } = await http.get<ApiListResponse<SaleListDto>>('/sales/', {
     params,
@@ -90,29 +91,15 @@ export async function fetchSaleReceipt(id: number): Promise<SaleReceiptDto> {
 }
 
 /**
- * `FR-SALES-08`: customer names for the history (B3). The sales feature does
- * not import the customers feature, so it queries the same endpoint here.
+ * `FR-SALES-08`: customer options for the history filter (B5). The sales
+ * feature does not import the customers feature, so it queries the same
+ * endpoint here.
  */
 export async function fetchSaleCustomerCatalog(
   params: SortedListParams,
 ): Promise<ApiListResponse<SaleCustomerCatalogDto>> {
   const { data } = await http.get<ApiListResponse<SaleCustomerCatalogDto>>(
     '/customers/',
-    { params },
-  )
-
-  return data
-}
-
-/**
- * `FR-SALES-08`: cashier names for the history (B3). `GET /users` is
- * admin-only; the employee never calls this service.
- */
-export async function fetchSaleUserCatalog(
-  params: SortedListParams,
-): Promise<ApiListResponse<SaleUserCatalogDto>> {
-  const { data } = await http.get<ApiListResponse<SaleUserCatalogDto>>(
-    '/users/',
     { params },
   )
 

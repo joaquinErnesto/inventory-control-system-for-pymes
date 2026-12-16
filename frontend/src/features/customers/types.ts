@@ -8,6 +8,9 @@ export type CustomerDto = {
   email: string | null
   address: string | null
   created_at: string
+  purchase_count: number
+  last_purchase_at: string | null
+  total_purchased: string
 }
 
 export type CustomerPayload = {
@@ -25,7 +28,6 @@ export type CustomerRow = {
   phone: string | null
   email: string | null
   address: string | null
-  // B7: `GET /customers` does not expose sale aggregates yet.
   purchasesLabel: string
   lastPurchaseLabel: string
   totalLabel: string

@@ -7,7 +7,9 @@ import {
   createProduct,
   deleteCategory,
   deleteProduct,
-  latestMovementProductId,
+  latestMovement,
+  listBatches,
+  searchProducts,
   type CategoryRecord,
   type ProductRecord,
 } from './fixtures/api'
@@ -51,7 +53,7 @@ test.describe('Productos: detalle y flujos E2E', () => {
     }
   })
 
-  test('FR-PROD-07: la lista muestra — en Stock sin sumar lotes', async ({
+  test('FR-PROD-07: la lista muestra el stock real del producto sin lotes (0)', async ({
     page,
   }) => {
     await loginAs(page, ADMIN, /\/panel$/)
@@ -63,7 +65,44 @@ test.describe('Productos: detalle y flujos E2E', () => {
 
     await expect(row).toBeVisible()
     // Columnas: Producto, Categoría, Unidad, Precio base, Stock, Mínimo, Estado.
-    await expect(row.getByRole('cell').nth(4)).toHaveText('—')
+    await expect(row.getByRole('cell').nth(4)).toHaveText('0')
+  })
+
+  test('FR-PROD-07: la lista y el detalle muestran la suma de los lotes', async ({
+    page,
+    request,
+  }) => {
+    const seeded = (await searchProducts(request, token, 'Coca-Cola'))[0]
+
+    if (!seeded) {
+      throw new Error('The test database has no Coca-Cola product for stock.')
+    }
+
+    const batches = await listBatches(request, token, {
+      product_id: seeded.id,
+      limit: 100,
+    })
+    const expected = batches.data.reduce(
+      (total, batch) => total + batch.current_quantity,
+      0,
+    )
+
+    await loginAs(page, ADMIN, /\/panel$/)
+    await page.goto(`/products/${seeded.id}`)
+
+    const stockValue = page
+      .locator('dt', { hasText: /^Stock$/ })
+      .locator('..')
+      .locator('dd')
+
+    await expect(stockValue).toHaveText(String(expected))
+
+    await page.goto('/products')
+    await page.getByLabel('Buscar productos').fill(seeded.name)
+
+    const row = page.getByRole('row').filter({ hasText: seeded.name })
+
+    await expect(row.getByRole('cell').nth(4)).toHaveText(String(expected))
   })
 
   test('FR-PROD-08: el detalle muestra la ficha, la categoría y los movimientos', async ({
@@ -90,7 +129,7 @@ test.describe('Productos: detalle y flujos E2E', () => {
       .locator('..')
       .locator('dd')
 
-    await expect(stockValue).toHaveText('—')
+    await expect(stockValue).toHaveText('0')
   })
 
   test('FR-PROD-09: el panel de lotes queda para el incremento de inventario y no existe acción de desactivar', async ({
@@ -127,20 +166,20 @@ test.describe('Productos: detalle y flujos E2E', () => {
     ).toHaveCount(0)
   })
 
-  test('FR-PROD-08 + B3: los movimientos usan — para lote y usuario', async ({
+  test('FR-PROD-08 + B3: los movimientos muestran el lote y el usuario reales', async ({
     page,
     request,
   }) => {
-    const productWithMovements = await latestMovementProductId(request, token)
+    const latest = await latestMovement(request, token)
 
-    if (productWithMovements === null) {
+    if (latest === null) {
       throw new Error(
         'The test database has no ledger entries; run the backend seeder first.',
       )
     }
 
     await loginAs(page, ADMIN, /\/panel$/)
-    await page.goto(`/products/${productWithMovements}`)
+    await page.goto(`/products/${latest.product_id}`)
 
     const table = page.getByRole('table', {
       name: 'Movimientos del producto',
@@ -153,8 +192,11 @@ test.describe('Productos: detalle y flujos E2E', () => {
     await expect(firstRow).toBeVisible()
 
     // Columnas: Fecha, Tipo, Cantidad, Lote, Usuario, Notas.
-    await expect(firstRow.getByRole('cell').nth(3)).toHaveText('—')
-    await expect(firstRow.getByRole('cell').nth(4)).toHaveText('—')
+    // `B3`: the names are the backend joins; a batch without a number is `—`.
+    await expect(firstRow.getByRole('cell').nth(3)).toHaveText(
+      latest.batch_number ?? '—',
+    )
+    await expect(firstRow.getByRole('cell').nth(4)).toHaveText(latest.username)
   })
 
   test('FR-PROD-04/06: crear, editar y eliminar un producto desde la UI', async ({

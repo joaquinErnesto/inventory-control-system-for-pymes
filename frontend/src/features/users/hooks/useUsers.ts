@@ -7,6 +7,7 @@ import {
 import { invalidateForMutation } from '../../../shared/api/invalidation'
 import {
   queryKeys,
+  type SearchParams,
   type SortedListParams,
 } from '../../../shared/api/queryKeys'
 import { mapUsers } from '../mappers'
@@ -15,17 +16,34 @@ import {
   createUser,
   fetchUser,
   fetchUsers,
+  searchUsers,
   updateUser,
 } from '../services/usersService'
 import type { UserCreatePayload, UserUpdatePayload } from '../types'
 
+export type UserListSource =
+  | { mode: 'list'; params: SortedListParams }
+  | { mode: 'search'; params: SearchParams }
+
+function requestUsers(source: UserListSource) {
+  return source.mode === 'search'
+    ? searchUsers(source.params)
+    : fetchUsers(source.params)
+}
+
 /**
- * `FR-USR-01`: paginated list from `GET /users` (admin only).
+ * `FR-USR-01` / `FR-USR-04`: admin-only list from `GET /users` or username
+ * search from `GET /users/search/`, both paginated.
  */
-export function useUsers(params: SortedListParams) {
+export function useUsers(source: UserListSource) {
+  const queryKey =
+    source.mode === 'search'
+      ? queryKeys.users.search(source.params)
+      : queryKeys.users.list(source.params)
+
   return useQuery({
-    queryKey: queryKeys.users.list(params),
-    queryFn: () => fetchUsers(params),
+    queryKey,
+    queryFn: () => requestUsers(source),
     select: mapUsers,
     placeholderData: keepPreviousData,
   })

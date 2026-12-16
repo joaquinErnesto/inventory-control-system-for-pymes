@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { render, screen, waitFor, within, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http as mswHttp, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
@@ -8,7 +8,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { AuthContext } from '../../../shared/auth/authContext'
 import type { UserRole } from '../../../shared/auth/types'
 import { authContextValue } from '../../../test/auth'
-import type { CatalogItemDto, InventoryBatchDto } from '../types'
+import type { InventoryBatchDto } from '../types'
 import { BatchesPage } from './BatchesPage'
 
 const API = import.meta.env.VITE_API_BASE_URL
@@ -32,6 +32,8 @@ function batch(
     notes: null,
     created_by_user_id: 1,
     received_date: '2026-11-18T09:30:00',
+    product_name: 'Leche entera 1L',
+    supplier_name: 'Distribuidora Oriente',
     ...overrides,
   }
 }
@@ -49,30 +51,21 @@ const pagination = (page: number, limit: number, totalItems = 45) => {
   }
 }
 
-function catalogResponse(data: CatalogItemDto[]) {
-  return {
-    success: true,
-    data,
-    pagination: {
-      page: 1,
-      page_size: 100,
-      total_items: data.length,
-      total_pages: 1,
-      has_next: false,
-      has_previous: false,
-    },
-  }
+const suppliersResponse = {
+  success: true,
+  data: [
+    { id: 4, name: 'Distribuidora Oriente' },
+    { id: 5, name: 'Alimentos Baracoa' },
+  ],
+  pagination: {
+    page: 1,
+    page_size: 100,
+    total_items: 2,
+    total_pages: 1,
+    has_next: false,
+    has_previous: false,
+  },
 }
-
-const productsResponse = catalogResponse([
-  { id: 11, name: 'Leche entera 1L' },
-  { id: 12, name: 'Pan de molde' },
-])
-
-const suppliersResponse = catalogResponse([
-  { id: 4, name: 'Distribuidora Oriente' },
-  { id: 5, name: 'Alimentos Baracoa' },
-])
 
 function batchesResolver({ request }: { request: Request }) {
   const url = new URL(request.url)
@@ -90,7 +83,9 @@ function batchesResolver({ request }: { request: Request }) {
         id: skip + 2,
         batch_number: 'B-PAN-002',
         product_id: 12,
+        product_name: 'Pan de molde',
         supplier_id: 5,
+        supplier_name: 'Alimentos Baracoa',
         current_quantity: 0,
       }),
     ],
@@ -99,7 +94,6 @@ function batchesResolver({ request }: { request: Request }) {
 }
 
 const server = setupServer(
-  mswHttp.get(`${API}/products/`, () => HttpResponse.json(productsResponse)),
   mswHttp.get(`${API}/suppliers/`, () => HttpResponse.json(suppliersResponse)),
   mswHttp.get(`${API}/batches/`, batchesResolver),
   mswHttp.delete(`${API}/batches/:id`, ({ params }) => {
@@ -207,16 +201,20 @@ describe('BatchesPage', () => {
     expect(batchRequests[1].searchParams.get('skip')).toBe('0')
   })
 
-  it('FR-INV-01: resuelve producto y proveedor por catálogo', async () => {
+  it('FR-INV-01: muestra producto y proveedor que vienen unidos en el DTO', async () => {
     renderBatchesPage()
 
     expect(await screen.findByText('B-LEC-001')).toBeInTheDocument()
 
     expect(await screen.findByText('Leche entera 1L')).toBeInTheDocument()
-    expect(await screen.findByText('Distribuidora Oriente')).toBeInTheDocument()
+    expect(
+      await within(screen.getByRole('table')).findByText(
+        'Distribuidora Oriente',
+      ),
+    ).toBeInTheDocument()
   })
 
-  it('FR-INV-01: muestra — si el catálogo no trae el producto o el proveedor', async () => {
+  it('FR-INV-01: muestra — cuando el DTO no trae producto o proveedor', async () => {
     server.use(
       mswHttp.get(`${API}/batches/`, ({ request }) => {
         const url = new URL(request.url)
@@ -224,7 +222,7 @@ describe('BatchesPage', () => {
 
         return HttpResponse.json({
           success: true,
-          data: [batch({ product_id: 999, supplier_id: 998 })],
+          data: [batch({ product_name: '', supplier_name: null })],
           pagination: pagination(1, 20, 1),
         })
       }),
@@ -322,53 +320,104 @@ describe('BatchesPage', () => {
     expect(calls).toBe(2)
   })
 
-  it('FR-INV-02: deshabilita los filtros y explica que llegarán en el incremento de inventario', async () => {
+  it('FR-INV-02: envía proveedor, stock y vencimiento al servidor', async () => {
+    const user = userEvent.setup()
     renderBatchesPage()
 
     expect(await screen.findByText('B-LEC-001')).toBeInTheDocument()
 
     const supplier = screen.getByLabelText('Proveedor')
-    const expiration = screen.getByLabelText('Vencimiento')
-    const hasStock = screen.getByLabelText('Solo con stock')
 
-    expect(supplier).toBeDisabled()
-    expect(expiration).toBeDisabled()
-    expect(hasStock).toBeDisabled()
+    expect(supplier).toBeEnabled()
+    await screen.findByRole('option', { name: 'Distribuidora Oriente' })
 
-    expect(
-      screen.getByText(/próximo incremento de inventario/i),
-    ).toBeInTheDocument()
+    await user.selectOptions(supplier, '4')
 
-    expect(supplier).toHaveAccessibleDescription(
-      /próximo incremento de inventario/i,
+    await waitFor(() =>
+      expect(
+        batchRequests.at(-1)?.searchParams.get('supplier_id'),
+      ).toBe('4'),
     )
-    expect(expiration).toHaveAccessibleDescription(
-      /próximo incremento de inventario/i,
+
+    await user.click(screen.getByLabelText('Solo con stock'))
+
+    await waitFor(() =>
+      expect(batchRequests.at(-1)?.searchParams.get('has_stock')).toBe('true'),
     )
-    expect(hasStock).toHaveAccessibleDescription(
-      /próximo incremento de inventario/i,
+
+    fireEvent.change(screen.getByLabelText('Vence antes de'), {
+      target: { value: '2027-01-31' },
+    })
+
+    await waitFor(() =>
+      expect(
+        batchRequests.at(-1)?.searchParams.get('expires_before'),
+      ).toBe('2027-01-31'),
     )
-  })
 
-  it('FR-INV-02: no envía filtros al backend ni filtra filas en cliente', async () => {
-    renderBatchesPage()
+    const request = batchRequests.at(-1) as URL
 
-    expect(await screen.findByText('B-LEC-001')).toBeInTheDocument()
-    expect(await screen.findByText('B-PAN-002')).toBeInTheDocument()
-    await waitFor(() => expect(batchRequests).toHaveLength(1))
-
-    expect([...batchRequests[0].searchParams.keys()].sort()).toEqual([
+    expect(request.searchParams.get('skip')).toBe('0')
+    expect([...request.searchParams.keys()].sort()).toEqual([
+      'expires_before',
+      'has_stock',
       'limit',
       'order',
       'skip',
       'sort',
+      'supplier_id',
     ])
+  })
 
-    const zeroStockRow = screen.getByText('B-PAN-002').closest('tr')
+  it('FR-INV-02: limpiar filtros vuelve a la lista sin parámetros de filtro', async () => {
+    const user = userEvent.setup()
+    renderBatchesPage()
 
-    expect(zeroStockRow).not.toBeNull()
+    expect(await screen.findByText('B-LEC-001')).toBeInTheDocument()
+    await screen.findByRole('option', { name: 'Distribuidora Oriente' })
+
+    await user.selectOptions(screen.getByLabelText('Proveedor'), '4')
+    await user.click(screen.getByLabelText('Solo con stock'))
+    await waitFor(() =>
+      expect(batchRequests.at(-1)?.searchParams.get('has_stock')).toBe('true'),
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Limpiar filtros' }))
+
+    await waitFor(() =>
+      expect(
+        [...(batchRequests.at(-1) as URL).searchParams.keys()].sort(),
+      ).toEqual(['limit', 'order', 'skip', 'sort']),
+    )
+  })
+
+  it('FR-INV-02: con filtros activos el vacío lo explica la propia lista', async () => {
+    const user = userEvent.setup()
+
+    server.use(
+      mswHttp.get(`${API}/batches/`, ({ request }) => {
+        const url = new URL(request.url)
+        batchRequests.push(url)
+
+        const filtered = url.searchParams.has('supplier_id')
+
+        return HttpResponse.json({
+          success: true,
+          data: filtered ? [] : [batch()],
+          pagination: pagination(1, 20, filtered ? 0 : 1),
+        })
+      }),
+    )
+
+    renderBatchesPage()
+
+    expect(await screen.findByText('B-LEC-001')).toBeInTheDocument()
+    await screen.findByRole('option', { name: 'Distribuidora Oriente' })
+
+    await user.selectOptions(screen.getByLabelText('Proveedor'), '5')
+
     expect(
-      within(zeroStockRow as HTMLElement).getByText('0'),
+      await screen.findByText('No hay lotes con esos filtros.'),
     ).toBeInTheDocument()
   })
 

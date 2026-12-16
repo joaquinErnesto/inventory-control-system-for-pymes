@@ -5,6 +5,7 @@ import { http as mswHttp, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import { MemoryRouter } from 'react-router'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { formatDateTime } from '../../../shared/lib/dates'
 import type { LowStockItemDto } from '../types'
 import { LowStockReportPage } from './LowStockReportPage'
 
@@ -19,6 +20,8 @@ function item(overrides: Partial<LowStockItemDto> = {}): LowStockItemDto {
     current_stock: 2,
     min_threshold: 5,
     status: 'REORDER_NOW',
+    category_name: 'Lácteos',
+    last_entry_at: '2026-11-18T09:30:00',
     ...overrides,
   }
 }
@@ -91,15 +94,17 @@ describe('LowStockReportPage', () => {
     await waitFor(() => expect(reportRequests).toBe(1))
   })
 
-  it('FR-REP-02: categoría y última entrada muestran — (B7)', async () => {
+  it('FR-REP-02: muestra la categoría y la última entrada reales', async () => {
     renderReport()
 
     const table = currentTable()
 
     await within(table).findByText('Leche entera 1L')
 
-    // Two products × two columns without backend data.
-    expect(within(table).getAllByText('—')).toHaveLength(4)
+    expect(within(table).getAllByText('Lácteos')).toHaveLength(2)
+    expect(
+      within(table).getAllByText(formatDateTime('2026-11-18T09:30:00')),
+    ).toHaveLength(2)
   })
 
   it('FR-REP-02: muestra el vacío real cuando ningún producto está bajo el mínimo', async () => {

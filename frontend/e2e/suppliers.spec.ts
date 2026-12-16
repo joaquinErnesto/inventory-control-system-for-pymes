@@ -16,7 +16,7 @@ let token = ''
 
 test.describe.configure({ mode: 'serial' })
 
-test.describe('Proveedores: CRUD, búsqueda y agregados pendientes', () => {
+test.describe('Proveedores: CRUD, búsqueda y agregados del catálogo', () => {
   test.afterAll(async ({ request }) => {
     token = token || (await apiLogin(request, ADMIN))
 
@@ -75,9 +75,9 @@ test.describe('Proveedores: CRUD, búsqueda y agregados pendientes', () => {
 
     await expect(createdRow).toBeVisible()
 
-    // FR-SUP-03: Lotes and Última entrada stay as em dash while B7 is open.
+    // FR-SUP-03: a new supplier has 0 batches and no last entry yet.
     // Columns: Proveedor, Contacto, Teléfono, Correo, Lotes, Última entrada.
-    await expect(createdRow.getByRole('cell').nth(4)).toHaveText('—')
+    await expect(createdRow.getByRole('cell').nth(4)).toHaveText('0')
     await expect(createdRow.getByRole('cell').nth(5)).toHaveText('—')
 
     await createdRow

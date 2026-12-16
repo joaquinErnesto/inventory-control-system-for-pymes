@@ -1,4 +1,6 @@
+from datetime import datetime
 from decimal import Decimal
+from typing import Optional
 
 import pytest
 
@@ -42,6 +44,7 @@ def loss_log_factory(
         quantity_lost: int = 5,
         reason: LossReason = LossReason.DAMAGED,
         notes: str = "Test loss log.",
+        logged_at: Optional[datetime] = None,
     ) -> LossLog:
 
         if batch is None:
@@ -57,6 +60,9 @@ def loss_log_factory(
             reason=reason.value,
             notes=notes,
         )
+
+        if logged_at is not None:
+            loss.logged_at = logged_at
 
         db.add(loss)
         db.commit()

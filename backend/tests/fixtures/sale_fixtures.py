@@ -1,4 +1,6 @@
+from datetime import datetime
 from decimal import Decimal
+from typing import Optional
 
 import pytest
 
@@ -44,6 +46,7 @@ def sale_factory(
         total_amount: Decimal = Decimal("100.00"),
         payment_method: PaymentMethod = PaymentMethod.CASH,
         payment_status: PaymentStatus = PaymentStatus.PAID,
+        sold_at: Optional[datetime] = None,
     ) -> Sale:
 
         if user is None:
@@ -59,6 +62,9 @@ def sale_factory(
             payment_method=payment_method.value,
             payment_status=payment_status.value,
         )
+
+        if sold_at is not None:
+            sale.sold_at = sold_at
 
         db.add(sale)
         db.commit()

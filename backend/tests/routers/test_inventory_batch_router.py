@@ -60,6 +60,9 @@ def test_create_inventory_batch_success(
 
     assert data["product_id"] == product.id
     assert data["supplier_id"] == supplier.id
+    # B3: the response carries the joined display names.
+    assert data["product_name"] == product.name
+    assert data["supplier_name"] == supplier.name
     assert data["batch_number"] == "POST-001"
     assert data["initial_quantity"] == 100
     assert data["current_quantity"] == 100
@@ -364,6 +367,11 @@ def test_get_inventory_batches_success(
     assert len(body["data"]) == 3
 
     assert body["pagination"]["total_items"] == 3
+
+    # B3: the list carries the joined product and supplier names.
+    for row in body["data"]:
+        assert isinstance(row["product_name"], str) and row["product_name"]
+        assert isinstance(row["supplier_name"], str) and row["supplier_name"]
     
 
 # ==================================================
@@ -697,6 +705,9 @@ def test_get_inventory_batch_by_id_success(
     assert data["id"] == batch.id
     assert data["product_id"] == batch.product_id
     assert data["supplier_id"] == batch.supplier_id
+    # B3: the detail carries the joined display names.
+    assert data["product_name"] == batch.product.name
+    assert data["supplier_name"] == batch.supplier.name
     assert data["batch_number"] == batch.batch_number
     assert data["initial_quantity"] == batch.initial_quantity
     assert data["current_quantity"] == batch.current_quantity

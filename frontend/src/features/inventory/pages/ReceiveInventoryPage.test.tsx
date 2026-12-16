@@ -67,6 +67,8 @@ function createdBatch(): InventoryBatchDto {
     notes: 'Factura 0042',
     created_by_user_id: 1,
     received_date: '2026-12-10T09:30:00',
+    product_name: 'Leche entera 1L',
+    supplier_name: 'Distribuidora Oriente',
   }
 }
 

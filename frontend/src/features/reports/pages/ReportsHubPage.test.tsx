@@ -12,7 +12,7 @@ function renderHub() {
 }
 
 describe('ReportsHubPage', () => {
-  it('FR-REP-01: navega a los tres reportes reales', () => {
+  it('FR-REP-01: navega a los cuatro reportes reales', () => {
     renderHub()
 
     expect(screen.getByRole('link', { name: /Stock bajo/ })).toHaveAttribute(
@@ -25,23 +25,20 @@ describe('ReportsHubPage', () => {
     expect(
       screen.getByRole('link', { name: /Desempeño de ventas/ }),
     ).toHaveAttribute('href', '/reports/sales-performance')
+    expect(
+      screen.getByRole('link', { name: /Auditoría de lote/ }),
+    ).toHaveAttribute('href', '/reports/batch-audit')
 
     expect(
       screen.getByRole('list', { name: 'Reportes disponibles' }),
     ).toBeInTheDocument()
   })
 
-  it('FR-REP-01: la exportación CSV está deshabilitada y explicada', () => {
+  it('D-07: el hub no ofrece exportación CSV', () => {
     renderHub()
 
-    const exportButton = screen.getByRole('button', { name: 'Exportar CSV' })
-
-    expect(exportButton).toBeDisabled()
     expect(
-      screen.getByText(/La API no expone exportación a CSV/),
-    ).toBeInTheDocument()
-    expect(exportButton).toHaveAccessibleDescription(
-      /La API no expone exportación a CSV/,
-    )
+      screen.queryByRole('button', { name: 'Exportar CSV' }),
+    ).not.toBeInTheDocument()
   })
 })

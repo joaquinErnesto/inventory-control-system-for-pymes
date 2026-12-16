@@ -7,6 +7,7 @@ import { MemoryRouter } from 'react-router'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { AuthContext } from '../../../shared/auth/authContext'
 import type { UserRole } from '../../../shared/auth/types'
+import { formatDateTime } from '../../../shared/lib/dates'
 import { authContextValue } from '../../../test/auth'
 import type { CustomerDto, CustomerPayload } from '../types'
 import { CustomersPage } from './CustomersPage'
@@ -28,6 +29,9 @@ function customer(overrides: Partial<CustomerDto> = {}): CustomerDto {
     email: 'juan.perez@example.com',
     address: 'Baracoa, Guantánamo',
     created_at: '2026-11-18T09:30:00',
+    purchase_count: 4,
+    last_purchase_at: '2026-11-18T09:30:00',
+    total_purchased: '150.50',
     ...overrides,
   }
 }
@@ -204,7 +208,7 @@ describe('CustomersPage', () => {
     expect(listRequests[2].searchParams.get('order')).toBe('desc')
   })
 
-  it('FR-CUST-03: Compras, Última compra y Total muestran — mientras B7 siga abierta', async () => {
+  it('FR-CUST-03: Compras, Última compra y Total muestran los agregados reales', async () => {
     renderCustomersPage()
 
     expect(await screen.findByText('Juan Pérez')).toBeInTheDocument()
@@ -226,9 +230,11 @@ describe('CustomersPage', () => {
     expect(purchasesIndex).toBeGreaterThan(-1)
     expect(lastPurchaseIndex).toBeGreaterThan(-1)
     expect(totalIndex).toBeGreaterThan(-1)
-    expect(cells[purchasesIndex]).toHaveTextContent('—')
-    expect(cells[lastPurchaseIndex]).toHaveTextContent('—')
-    expect(cells[totalIndex]).toHaveTextContent('—')
+    expect(cells[purchasesIndex]).toHaveTextContent('4')
+    expect(cells[lastPurchaseIndex]).toHaveTextContent(
+      formatDateTime('2026-11-18T09:30:00'),
+    )
+    expect(cells[totalIndex]).toHaveTextContent(/150,50\s*CUP/)
   })
 
   it('FR-CUST-01: los administradores ven crear, editar y eliminar', async () => {

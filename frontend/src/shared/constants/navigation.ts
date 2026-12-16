@@ -30,6 +30,8 @@ export const paths = {
   reportsLowStock: '/reports/low-stock',
   reportsExpiring: '/reports/expiring',
   reportsPerformance: '/reports/sales-performance',
+  reportsBatchAudit: '/reports/batch-audit',
+  reportsBatchAuditDetail: '/reports/batch-audit/:id',
 } as const
 
 export type NavigationItem = {
@@ -153,6 +155,24 @@ export function productDetailPath(id: number): string {
 
 export function batchDetailPath(id: number): string {
   return `/inventory/batches/${id}`
+}
+
+export function lossFromBatchPath(
+  batchId: number,
+  productId: number,
+  productName: string,
+): string {
+  const params = new URLSearchParams({
+    batch_id: String(batchId),
+    product_id: String(productId),
+    product_name: productName,
+  })
+
+  return `${paths.lossNew}?${params.toString()}`
+}
+
+export function batchAuditReportPath(id: number): string {
+  return `/reports/batch-audit/${id}`
 }
 
 export function saleReceiptPath(id: number): string {

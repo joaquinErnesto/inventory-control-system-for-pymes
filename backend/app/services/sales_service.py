@@ -2,7 +2,7 @@ from decimal import Decimal
 
 from fastapi import HTTPException
 
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from app.models import core as models
 from app.schemas import core as schemas
@@ -111,11 +111,23 @@ def create_sale(
         new_sale.total_amount = calculated_total
 
         # 6. COMMIT ALL CHANGES AT ONCE
+        sale_id = new_sale.id
         db.commit()
-        db.refresh(new_sale)
+
+        # B3: reload with the relationships the response names and items use.
+        saved_sale = (
+            db.query(models.Sale)
+            .options(
+                joinedload(models.Sale.customer),
+                joinedload(models.Sale.user),
+                joinedload(models.Sale.items),
+            )
+            .filter(models.Sale.id == sale_id)
+            .one()
+        )
     
     except Exception:
         db.rollback()
         raise
 
-    return new_sale
+    return saved_sale

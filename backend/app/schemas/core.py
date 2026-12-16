@@ -62,6 +62,10 @@ class UserUpdate(BaseModel):
 
 class UserPasswordUpdate(BaseModel):
     password: str = Field(..., min_length=8)
+
+class OwnPasswordUpdate(BaseModel):
+    current_password: str = Field(..., min_length=1)
+    new_password: str = Field(..., min_length=8)
     
 class UserResponse(UserBase):
     id: int = Field(gt=0)
@@ -85,6 +89,8 @@ class CategoryUpdate(CategoryBase):
 
 class CategoryResponse(CategoryBase):
     id: int = Field(gt=0)
+    # B7: derived from the products that belong to the category.
+    product_count: int = Field(ge=0)
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -109,6 +115,9 @@ class SupplierUpdate(SupplierBase):
 class SupplierResponse(SupplierBase):
     id: int = Field(gt=0)
     created_at: datetime
+    # B7: derived from the supplier's inventory batches.
+    batch_count: int = Field(ge=0)
+    last_entry_at: Optional[datetime] = None
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -132,6 +141,10 @@ class CustomerUpdate(CustomerBase):
 class CustomerResponse(CustomerBase):
     id: int = Field(gt=0)
     created_at: datetime
+    # B7: derived from the sales linked to the customer.
+    purchase_count: int = Field(ge=0)
+    last_purchase_at: Optional[datetime] = None
+    total_purchased: Decimal = Field(ge=0)
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -155,6 +168,8 @@ class ProductCreate(ProductBase):
 class ProductResponse(ProductBase):
     id: int = Field(gt=0)
     created_at: datetime
+    # D-05/B1: derived from the product's batches by the model.
+    stock: int = Field(ge=0)
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -180,13 +195,23 @@ class InventoryBatchResponse(InventoryBatchBase):
     current_quantity: int = Field(ge=0)
     created_by_user_id: int = Field(gt=0)
     received_date: datetime
+    # B3: display names served by the backend joins.
+    product_name: str
+    supplier_name: Optional[str] = None
 
     model_config = ConfigDict(from_attributes=True)
     
 class ExpiringBatchResponse(BaseModel):
-    product_name: str = Field(min_length=3, max_length=50)
+    # B4 / D-03: identifiers, supplier and prices let the report link to the
+    # batch and register a loss from the same row.
+    batch_id: int = Field(gt=0)
+    product_id: int = Field(gt=0)
+    product_name: str = Field(min_length=3, max_length=150)
     batch_number: Optional[str] = Field(default=None, max_length=50)
+    supplier: Optional[str] = Field(default=None, max_length=150)
     current_quantity: int = Field(ge=0)
+    cost_price: Decimal = Field(ge=0)
+    selling_price: Decimal = Field(ge=0)
     expiration_date: date
     days_remaining: int = Field(ge=0)
 
@@ -229,6 +254,9 @@ class SaleResponse(SaleBase):
     total_amount: Decimal = Field(ge=0)
     sold_at: datetime
     items: List[SaleItemResponse] # Returns the nested items in the JSON response
+    # B3: display names served by the backend joins.
+    customer_name: Optional[str] = None
+    employee_username: str
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -284,6 +312,10 @@ class LossLogResponse(LossLogBase):
     id: int = Field(gt=0)
     user_id: int = Field(gt=0)
     logged_at: datetime
+    # B3: display names served by the backend joins.
+    product_name: str
+    batch_number: Optional[str] = None
+    username: str
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -365,6 +397,9 @@ class LowStockItemResponse(BaseModel):
     current_stock: int = Field(ge=0)
     min_threshold: int = Field(ge=0)
     status: str
+    # B7: category name and latest batch received_date.
+    category_name: str
+    last_entry_at: Optional[datetime] = None
     
 class BatchAuditTransactionResponse(BaseModel):
     performed_at: datetime

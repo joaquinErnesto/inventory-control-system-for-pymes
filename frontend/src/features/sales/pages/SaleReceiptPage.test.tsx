@@ -5,7 +5,7 @@ import { http as mswHttp, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { formatMoney } from '../../../shared/lib/money'
+import { moneyText } from '../../../test/queries'
 import type { SaleReceiptDto } from '../types'
 import { SaleReceiptPage } from './SaleReceiptPage'
 
@@ -93,11 +93,11 @@ describe('SaleReceiptPage', () => {
     expect(within(article).getByText('Lote #31')).toBeInTheDocument()
     expect(within(article).getByText('2')).toBeInTheDocument()
     expect(
-      within(article).getByText(formatMoney('250.00')),
+      within(article).getByText(moneyText('250.00')),
     ).toBeInTheDocument()
 
     // Line subtotal, summary subtotal and total all come from the backend.
-    expect(within(article).getAllByText(formatMoney('500.00'))).toHaveLength(3)
+    expect(within(article).getAllByText(moneyText('500.00'))).toHaveLength(3)
 
     await waitFor(() => expect(receiptRequests).toHaveLength(1))
     expect(receiptRequests[0].pathname.endsWith('/sales/45')).toBe(true)

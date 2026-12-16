@@ -12,7 +12,6 @@ import type {
   CatalogItemDto,
   InventoryBatchDto,
   InventoryBatchPayload,
-  NamedEntityDto,
   ProductSearchDto,
   SupplierSearchDto,
 } from '../types'
@@ -36,22 +35,6 @@ export async function fetchBatch(id: number): Promise<InventoryBatchDto> {
   return data.data
 }
 
-export async function fetchProductById(id: number): Promise<NamedEntityDto> {
-  const { data } = await http.get<ApiSuccessResponse<NamedEntityDto>>(
-    `/products/${id}`,
-  )
-
-  return data.data
-}
-
-export async function fetchSupplierById(id: number): Promise<NamedEntityDto> {
-  const { data } = await http.get<ApiSuccessResponse<NamedEntityDto>>(
-    `/suppliers/${id}`,
-  )
-
-  return data.data
-}
-
 export async function fetchBatchAudit(
   batchId: number,
 ): Promise<BatchAuditDto> {
@@ -60,16 +43,6 @@ export async function fetchBatchAudit(
   )
 
   return data.data
-}
-
-export async function fetchProductCatalog(
-  params: SortedListParams,
-): Promise<ApiListResponse<CatalogItemDto>> {
-  const { data } = await http.get<ApiListResponse<CatalogItemDto>>('/products/', {
-    params,
-  })
-
-  return data
 }
 
 export async function fetchSupplierCatalog(

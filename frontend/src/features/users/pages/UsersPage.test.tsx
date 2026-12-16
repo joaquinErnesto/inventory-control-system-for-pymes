@@ -12,6 +12,7 @@ import { UsersPage } from './UsersPage'
 const API = import.meta.env.VITE_API_BASE_URL
 
 let userRequests: URL[] = []
+let searchRequests: URL[] = []
 let passwordRequests: Array<{ id: number; body: unknown }> = []
 
 function user(overrides: Partial<UserDto> = {}): UserDto {
@@ -56,6 +57,19 @@ const server = setupServer(
       pagination: pagination(page, limit),
     })
   }),
+  mswHttp.get(`${API}/users/search/`, ({ request }) => {
+    const url = new URL(request.url)
+    searchRequests.push(url)
+
+    const skip = Number(url.searchParams.get('skip') ?? '0')
+    const limit = Number(url.searchParams.get('limit') ?? '20')
+
+    return HttpResponse.json({
+      success: true,
+      data: [user({ id: 99, username: 'buscado' })],
+      pagination: pagination(Math.floor(skip / limit) + 1, limit, 1),
+    })
+  }),
   mswHttp.put(`${API}/users/:userId/password`, async ({ request, params }) => {
     passwordRequests.push({
       id: Number(params.userId),
@@ -94,6 +108,7 @@ beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 afterEach(() => {
   server.resetHandlers()
   userRequests = []
+  searchRequests = []
   passwordRequests = []
 })
 afterAll(() => server.close())
@@ -122,7 +137,7 @@ describe('UsersPage', () => {
     expect(screen.getByText('45 usuarios registrados')).toBeInTheDocument()
   })
 
-  it('FR-USR-01: no muestra columna de sesión ni búsqueda (P1, B6)', async () => {
+  it('FR-USR-01: no muestra columna de sesión (P1) y ofrece búsqueda (FR-USR-04)', async () => {
     renderPage()
 
     await within(currentTable()).findByText('operador')
@@ -130,9 +145,8 @@ describe('UsersPage', () => {
     expect(
       screen.queryByRole('columnheader', { name: 'Sesión' }),
     ).not.toBeInTheDocument()
-    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument()
     expect(
-      screen.getByText(/La búsqueda de usuarios todavía no está disponible/),
+      screen.getByRole('searchbox', { name: 'Buscar usuarios' }),
     ).toBeInTheDocument()
 
     for (const header of ['Usuario', 'Rol', 'Creado', 'Acciones']) {
@@ -140,6 +154,107 @@ describe('UsersPage', () => {
         screen.getByRole('columnheader', { name: header }),
       ).toBeInTheDocument()
     }
+  })
+
+  it('FR-USR-04: busca con GET /users/search/?q= y limit 20, sin orden', async () => {
+    const userEventSetup = userEvent.setup()
+    renderPage()
+
+    await within(currentTable()).findByText('operador')
+
+    await userEventSetup.type(
+      screen.getByRole('searchbox', { name: 'Buscar usuarios' }),
+      'bus',
+    )
+
+    await waitFor(() => expect(searchRequests).toHaveLength(1))
+
+    const [request] = searchRequests
+
+    expect(request.pathname.endsWith('/users/search/')).toBe(true)
+    expect(request.searchParams.get('q')).toBe('bus')
+    expect(request.searchParams.get('skip')).toBe('0')
+    expect(request.searchParams.get('limit')).toBe('20')
+    expect(request.searchParams.has('sort')).toBe(false)
+    expect(request.searchParams.has('order')).toBe(false)
+
+    expect(await within(currentTable()).findByText('buscado')).toBeInTheDocument()
+    expect(screen.getByText('1 resultado')).toBeInTheDocument()
+  })
+
+  it('FR-USR-04: deshabilita el orden mientras hay una búsqueda', async () => {
+    const userEventSetup = userEvent.setup()
+    renderPage()
+
+    await within(currentTable()).findByText('operador')
+
+    await userEventSetup.type(
+      screen.getByRole('searchbox', { name: 'Buscar usuarios' }),
+      'bus',
+    )
+
+    await within(currentTable()).findByText('buscado')
+
+    expect(
+      screen.queryByRole('button', { name: 'Usuario' }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Creado' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('FR-USR-04: limpiar la búsqueda restaura la lista paginada', async () => {
+    const userEventSetup = userEvent.setup()
+    renderPage()
+
+    await within(currentTable()).findByText('operador')
+
+    await userEventSetup.type(
+      screen.getByRole('searchbox', { name: 'Buscar usuarios' }),
+      'bus',
+    )
+    await within(currentTable()).findByText('buscado')
+
+    await userEventSetup.click(
+      screen.getByRole('button', { name: 'Limpiar búsqueda' }),
+    )
+
+    expect(
+      await within(currentTable()).findByText('operador'),
+    ).toBeInTheDocument()
+    expect(searchRequests).toHaveLength(1)
+  })
+
+  it('FR-USR-04: muestra el vacío cuando la búsqueda no tiene resultados', async () => {
+    const userEventSetup = userEvent.setup()
+
+    server.use(
+      mswHttp.get(`${API}/users/search/`, ({ request }) => {
+        searchRequests.push(new URL(request.url))
+
+        return HttpResponse.json({
+          success: true,
+          data: [],
+          pagination: pagination(1, 20, 0),
+        })
+      }),
+    )
+
+    renderPage()
+
+    await within(currentTable()).findByText('operador')
+
+    await userEventSetup.type(
+      screen.getByRole('searchbox', { name: 'Buscar usuarios' }),
+      'nadiedebeusarestenombre',
+    )
+
+    expect(
+      await screen.findByText('No se encontraron usuarios.'),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Ver todos los usuarios' }),
+    ).toBeInTheDocument()
   })
 
   it('FR-USR-01: solo ordena por usuario y fecha de creación', async () => {

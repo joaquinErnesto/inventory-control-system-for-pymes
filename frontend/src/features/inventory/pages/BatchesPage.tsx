@@ -17,9 +17,14 @@ import {
 import { BatchFilters } from '../components/BatchFilters'
 import { buildBatchColumns } from '../components/batchColumns'
 import { inventoryRequestErrorMessage } from '../errors'
-import { useBatches } from '../hooks/useBatches'
+import {
+  EMPTY_BATCH_FILTERS,
+  buildBatchListParams,
+  hasActiveBatchFilters,
+} from '../filters'
+import { useBatches, useSupplierOptions } from '../hooks/useBatches'
 import { useDeleteBatch } from '../hooks/useDeleteBatch'
-import type { InventoryBatchRow } from '../types'
+import type { BatchFilterValues, InventoryBatchRow } from '../types'
 
 const EMPTY_PAGINATION: DataTablePagination = {
   page: 1,
@@ -35,21 +40,20 @@ export function BatchesPage() {
   const [page, setPage] = useState(1)
   const [sort, setSort] = useState<BatchSortField>(DEFAULT_BATCH_SORT)
   const [order, setOrder] = useState<SortOrder>('desc')
+  const [filters, setFilters] = useState<BatchFilterValues>(
+    EMPTY_BATCH_FILTERS,
+  )
   const [deleteTarget, setDeleteTarget] = useState<InventoryBatchRow | null>(
     null,
   )
 
   const params = useMemo(
-    () => ({
-      skip: (page - 1) * BATCH_PAGE_SIZE,
-      limit: BATCH_PAGE_SIZE,
-      sort,
-      order,
-    }),
-    [page, sort, order],
+    () => buildBatchListParams(filters, page, sort, order),
+    [filters, page, sort, order],
   )
 
   const batches = useBatches(params)
+  const supplierOptions = useSupplierOptions()
   const deleteBatch = useDeleteBatch()
   const rows = batches.data?.items ?? []
   const pagination = batches.data?.pagination ?? EMPTY_PAGINATION
@@ -72,6 +76,16 @@ export function BatchesPage() {
       setOrder('asc')
     }
 
+    setPage(1)
+  }
+
+  function handleFilters(next: BatchFilterValues) {
+    setFilters(next)
+    setPage(1)
+  }
+
+  function resetFilters() {
+    setFilters(EMPTY_BATCH_FILTERS)
     setPage(1)
   }
 
@@ -124,8 +138,16 @@ export function BatchesPage() {
         isError={batches.isError}
         error={batches.error}
         onRetry={() => void batches.refetch()}
-        emptyTitle="No hay lotes registrados."
-        emptyDescription="Cuando se reciba inventario, los lotes aparecerán en esta lista."
+        emptyTitle={
+          hasActiveBatchFilters(filters)
+            ? 'No hay lotes con esos filtros.'
+            : 'No hay lotes registrados.'
+        }
+        emptyDescription={
+          hasActiveBatchFilters(filters)
+            ? 'Prueba con otro proveedor, otra fecha o sin el filtro de stock.'
+            : 'Cuando se reciba inventario, los lotes aparecerán en esta lista.'
+        }
         emptyAction={
           <Button
             variant="ghost"
@@ -135,7 +157,14 @@ export function BatchesPage() {
             Actualizar
           </Button>
         }
-        toolbar={<BatchFilters />}
+        toolbar={
+          <BatchFilters
+            filters={filters}
+            supplierOptions={supplierOptions}
+            onChange={handleFilters}
+            onReset={resetFilters}
+          />
+        }
         sort={{ field: sort, order }}
         onSort={handleSort}
         pagination={pagination}

@@ -1,3 +1,6 @@
+from datetime import datetime
+from typing import List, Optional
+
 from fastapi import (
     APIRouter, 
     Depends, 
@@ -7,7 +10,7 @@ from fastapi import (
     Path
 )
 
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 from typing import List
 
 from app.database import get_db
@@ -104,6 +107,28 @@ def get_all_loss_logs(
         le=100,
         description="Maximum number of loss records to return."
     ),
+    product_id: Optional[int] = Query(
+        default=None,
+        gt=0,
+        description="Filter by product ID (through the batch)."
+    ),
+    reason: Optional[schemas.LossReason] = Query(
+        default=None,
+        description="Filter by loss reason."
+    ),
+    user_id: Optional[int] = Query(
+        default=None,
+        gt=0,
+        description="Filter by user ID (administrators only)."
+    ),
+    start_date: Optional[datetime] = Query(
+        default=None,
+        description="Return losses logged on or after this date."
+    ),
+    end_date: Optional[datetime] = Query(
+        default=None,
+        description="Return losses logged on or before this date."
+    ),
     sort: str = Query(
         default="logged_at",
         description="Field used for sorting."
@@ -122,9 +147,26 @@ def get_all_loss_logs(
     Administrators can view every record.
 
     Employees can only view their own records.
+
+    B5: supports optional server-side filters by product, reason, user
+    (administrators only) and date range. An inverted range is rejected with
+    HTTP 400.
     """
 
-    query = db.query(models.LossLog)
+    query = db.query(models.LossLog).options(
+        joinedload(models.LossLog.batch).joinedload(models.InventoryBatch.product),
+        joinedload(models.LossLog.user),
+    )
+
+    if (
+        start_date is not None
+        and end_date is not None
+        and start_date > end_date
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="start_date must be earlier than or equal to end_date."
+        )
 
     allowed_sort_fields = {
         "logged_at": models.LossLog.logged_at,
@@ -143,6 +185,27 @@ def get_all_loss_logs(
         query = query.filter(
             models.LossLog.user_id == current_user.id
         )
+    elif user_id is not None:
+        query = query.filter(
+            models.LossLog.user_id == user_id
+        )
+
+    if product_id is not None:
+        query = query.join(
+            models.InventoryBatch,
+            models.LossLog.batch_id == models.InventoryBatch.id
+        ).filter(
+            models.InventoryBatch.product_id == product_id
+        )
+
+    if reason is not None:
+        query = query.filter(models.LossLog.reason == reason)
+
+    if start_date is not None:
+        query = query.filter(models.LossLog.logged_at >= start_date)
+
+    if end_date is not None:
+        query = query.filter(models.LossLog.logged_at <= end_date)
     
     loss_logs, pagination = paginate(
         query=query,
@@ -190,6 +253,10 @@ def get_loss_log(
 
     loss = (
         db.query(models.LossLog)
+        .options(
+            joinedload(models.LossLog.batch).joinedload(models.InventoryBatch.product),
+            joinedload(models.LossLog.user),
+        )
         .filter(models.LossLog.id == loss_id)
         .first()
     )

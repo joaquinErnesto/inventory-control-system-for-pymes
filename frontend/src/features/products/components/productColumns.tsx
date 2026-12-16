@@ -58,7 +58,8 @@ export function buildProductColumns({
       id: 'stock',
       header: 'Stock',
       align: 'right',
-      cell: (row) => <span className="font-mono text-muted">{row.stock}</span>,
+      sortable: !isSearching,
+      cell: (row) => <span className="font-mono">{row.stock}</span>,
     },
     {
       id: 'min_stock_threshold',

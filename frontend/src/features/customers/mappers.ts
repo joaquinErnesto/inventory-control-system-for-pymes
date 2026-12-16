@@ -1,3 +1,6 @@
+import { formatCount } from '../../shared/lib/counts'
+import { formatDateTime } from '../../shared/lib/dates'
+import { formatMoney } from '../../shared/lib/money'
 import { mapPage, type PageModel } from '../../shared/lib/pagination'
 import type { ApiListResponse } from '../../shared/types/api'
 import type {
@@ -22,10 +25,9 @@ export function mapCustomers(
     phone: optionalText(customer.phone),
     email: optionalText(customer.email),
     address: optionalText(customer.address),
-    // B7: `GET /customers` does not expose sale aggregates yet.
-    purchasesLabel: '—',
-    lastPurchaseLabel: '—',
-    totalLabel: '—',
+    purchasesLabel: formatCount(customer.purchase_count),
+    lastPurchaseLabel: formatDateTime(customer.last_purchase_at),
+    totalLabel: formatMoney(customer.total_purchased),
   }))
 }
 

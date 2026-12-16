@@ -25,6 +25,7 @@ function product(overrides: Partial<ProductDto> = {}): ProductDto {
     min_stock_threshold: 4,
     is_active: true,
     created_at: '2026-12-01T09:00:00',
+    stock: 42,
     ...overrides,
   }
 }

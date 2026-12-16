@@ -2,22 +2,22 @@ import { useCallback } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import {
   queryKeys,
-  type SortedListParams,
+  type SaleListParams,
 } from '../../../shared/api/queryKeys'
 import type { ApiListResponse } from '../../../shared/types/api'
 import { mapSaleHistory } from '../mappers'
 import { fetchSales } from '../services/salesService'
-import type { SaleCatalogNames, SaleListDto } from '../types'
+import type { SaleListDto } from '../types'
 
 /**
- * `FR-SALES-08`: paginated history from `GET /sales`. Names are resolved by
- * the mapper with the catalogs, and the previous page is kept while the next
- * one loads so the table never collapses.
+ * `FR-SALES-08`: paginated history from `GET /sales`. The backend joins the
+ * customer and cashier names (B3), and the previous page is kept while the
+ * next one loads so the table never collapses.
  */
-export function useSales(params: SortedListParams, names: SaleCatalogNames) {
+export function useSales(params: SaleListParams) {
   const selectSales = useCallback(
-    (response: ApiListResponse<SaleListDto>) => mapSaleHistory(response, names),
-    [names],
+    (response: ApiListResponse<SaleListDto>) => mapSaleHistory(response),
+    [],
   )
 
   return useQuery({

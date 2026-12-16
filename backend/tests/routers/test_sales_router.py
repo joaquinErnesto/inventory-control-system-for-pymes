@@ -1,3 +1,4 @@
+from datetime import datetime
 from decimal import Decimal
 
 from app.models.core import (
@@ -6,6 +7,8 @@ from app.models.core import (
 )
 from app.schemas.core import (
     InventoryBatchCreate,
+    PaymentMethod,
+    PaymentStatus,
 )
 
 from app.services.inventory_batch_service import (
@@ -32,7 +35,7 @@ def test_process_sale_success(
 
     supplier = supplier_factory()
 
-    receive_inventory_batch(
+    batch = receive_inventory_batch(
         db=db,
         current_user=admin,
         batch=InventoryBatchCreate(
@@ -70,8 +73,11 @@ def test_process_sale_success(
 
     assert body["success"] is True
     assert body["message"] == "Sale processed successfully"
-
     assert body["data"]["total_amount"] == "50.00"
+    # B3: walk-in customer is null and the cashier comes from the token's user.
+    assert body["data"]["customer_name"] is None
+    assert body["data"]["employee_username"] == "admin_test"
+    assert body["data"]["items"][0]["batch_id"] == batch.id
 
 
 # ==================================================
@@ -454,6 +460,11 @@ def test_get_sales_success(
 
     assert len(body["data"]) == 3
 
+    # B3: the list resolves customer and cashier display names.
+    for row in body["data"]:
+        assert isinstance(row["customer_name"], str) and row["customer_name"]
+        assert isinstance(row["employee_username"], str) and row["employee_username"]
+
 
 # ==================================================
 # GET SALES REQUIRES AUTHENTICATION
@@ -800,3 +811,195 @@ def test_get_sales_pagination_metadata(
     assert pagination["has_next"] is True
 
     assert pagination["has_previous"] is False
+
+# ==================================================
+# B5: SALES FILTERS
+# ==================================================
+
+def test_get_sales_filters_by_customer(
+    client,
+    admin_headers,
+    sale_factory,
+    customer_factory,
+):
+    """
+    B5: customer_id returns only the sales of that customer.
+    """
+
+    chosen_customer = customer_factory()
+
+    other_customer = customer_factory()
+
+    sale_factory(customer=chosen_customer)
+
+    sale_factory(customer=other_customer)
+
+    sale_factory(customer=other_customer)
+
+    response = client.get(
+        f"/api/v1/sales/?customer_id={chosen_customer.id}",
+        headers=admin_headers,
+    )
+
+    assert response.status_code == 200
+
+    rows = response.json()["data"]
+
+    assert len(rows) == 1
+
+    assert rows[0]["customer_id"] == chosen_customer.id
+
+
+def test_get_sales_filters_by_payment_method_and_status(
+    client,
+    admin_headers,
+    sale_factory,
+):
+    """
+    B5: payment_method and payment_status combine as server filters.
+    """
+
+    sale_factory(
+        payment_method=PaymentMethod.CARD,
+        payment_status=PaymentStatus.PAID,
+    )
+
+    sale_factory(
+        payment_method=PaymentMethod.CARD,
+        payment_status=PaymentStatus.PENDING,
+    )
+
+    sale_factory(
+        payment_method=PaymentMethod.CASH,
+        payment_status=PaymentStatus.PAID,
+    )
+
+    response = client.get(
+        "/api/v1/sales/?payment_method=Card&payment_status=Paid",
+        headers=admin_headers,
+    )
+
+    assert response.status_code == 200
+
+    rows = response.json()["data"]
+
+    assert len(rows) == 1
+
+    assert rows[0]["payment_method"] == "Card"
+
+    assert rows[0]["payment_status"] == "Paid"
+
+
+def test_get_sales_filters_by_cashier(
+    client,
+    admin_headers,
+    sale_factory,
+    user_factory,
+):
+    """
+    B5: user_id returns only the sales registered by that cashier.
+    """
+
+    cashier = user_factory()
+
+    other_cashier = user_factory()
+
+    sale_factory(user=cashier)
+
+    sale_factory(user=other_cashier)
+
+    response = client.get(
+        f"/api/v1/sales/?user_id={cashier.id}",
+        headers=admin_headers,
+    )
+
+    assert response.status_code == 200
+
+    rows = response.json()["data"]
+
+    assert len(rows) == 1
+
+    assert rows[0]["user_id"] == cashier.id
+
+
+def test_get_sales_filters_by_date_range(
+    client,
+    admin_headers,
+    sale_factory,
+):
+    """
+    B5: start_date and end_date bound sold_at inclusively.
+    """
+
+    sale_factory(sold_at=datetime(2026, 12, 1, 10, 0, 0))
+
+    target = sale_factory(sold_at=datetime(2026, 12, 10, 10, 0, 0))
+
+    sale_factory(sold_at=datetime(2026, 12, 20, 10, 0, 0))
+
+    response = client.get(
+        "/api/v1/sales/?start_date=2026-12-05T00:00:00"
+        "&end_date=2026-12-15T23:59:59",
+        headers=admin_headers,
+    )
+
+    assert response.status_code == 200
+
+    rows = response.json()["data"]
+
+    assert len(rows) == 1
+
+    assert rows[0]["id"] == target.id
+
+
+def test_get_sales_filter_end_date_before_start_date_returns_400(
+    client,
+    admin_headers,
+    sale_factory,
+):
+    """
+    B5: an inverted range is a client error, not an empty page.
+    """
+
+    sale_factory()
+
+    response = client.get(
+        "/api/v1/sales/?start_date=2026-12-20T00:00:00"
+        "&end_date=2026-12-01T00:00:00",
+        headers=admin_headers,
+    )
+
+    assert response.status_code == 400
+
+    body = response.json()
+
+    assert body["success"] is False
+
+    assert body["message"] == (
+        "start_date must be earlier than or equal to end_date."
+    )
+
+
+def test_get_sales_filter_invalid_payment_method_returns_422(
+    client,
+    admin_headers,
+    sale_factory,
+):
+    """
+    B5: unknown enum values are rejected with the standard 422 envelope.
+    """
+
+    sale_factory()
+
+    response = client.get(
+        "/api/v1/sales/?payment_method=Crypto",
+        headers=admin_headers,
+    )
+
+    assert response.status_code == 422
+
+    body = response.json()
+
+    assert body["message"] == "Validation error."
+
+    assert len(body["errors"]) >= 1

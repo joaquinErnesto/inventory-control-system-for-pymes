@@ -111,7 +111,9 @@ function sale(overrides: Partial<SaleListDto> = {}): SaleListDto {
   return {
     id: 45,
     customer_id: 7,
+    customer_name: 'Cliente Mostrador',
     user_id: 1,
+    employee_username: 'admin_test',
     payment_method: 'Cash',
     payment_status: 'Paid',
     total_amount: '500.00',
@@ -146,11 +148,8 @@ function receipt(overrides: Partial<SaleReceiptDto> = {}): SaleReceiptDto {
 }
 
 describe('mapSaleHistory', () => {
-  it('FR-SALES-08: resuelve cliente y cajero con los catálogos', () => {
-    const page = mapSaleHistory(listResponse([sale()]), {
-      customerNames: new Map([[7, 'Cliente Mostrador']]),
-      userNames: new Map([[1, 'admin_test']]),
-    })
+  it('FR-SALES-08: usa cliente y cajero unidos por el backend', () => {
+    const page = mapSaleHistory(listResponse([sale()]))
 
     expect(page.items).toEqual([
       {
@@ -166,20 +165,20 @@ describe('mapSaleHistory', () => {
     ])
   })
 
-  it('FR-SALES-08: muestra el ID cuando B3 no trae el nombre', () => {
+  it('FR-SALES-08: usa — cuando el DTO no trae los nombres', () => {
     const page = mapSaleHistory(
-      listResponse([sale({ customer_id: 99, user_id: 42 })]),
-      { customerNames: new Map(), userNames: new Map() },
+      listResponse([
+        sale({ customer_id: 99, customer_name: null, employee_username: '' }),
+      ]),
     )
 
-    expect(page.items[0].customer).toBe('#99')
-    expect(page.items[0].cashier).toBe('#42')
+    expect(page.items[0].customer).toBe('—')
+    expect(page.items[0].cashier).toBe('—')
   })
 
   it('FR-SALES-08: usa Consumidor final cuando la venta no tiene cliente', () => {
     const page = mapSaleHistory(
-      listResponse([sale({ customer_id: null })]),
-      { customerNames: new Map(), userNames: new Map() },
+      listResponse([sale({ customer_id: null, customer_name: null })]),
     )
 
     expect(page.items[0].customer).toBe('Consumidor final')

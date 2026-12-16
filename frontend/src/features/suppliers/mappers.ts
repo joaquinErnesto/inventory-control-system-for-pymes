@@ -1,3 +1,5 @@
+import { formatCount } from '../../shared/lib/counts'
+import { formatDateTime } from '../../shared/lib/dates'
 import { mapPage, type PageModel } from '../../shared/lib/pagination'
 import type { ApiListResponse } from '../../shared/types/api'
 import type {
@@ -23,9 +25,8 @@ export function mapSuppliers(
     address: optionalText(supplier.address),
     isActive: supplier.is_active,
     activeLabel: supplier.is_active ? 'Activo' : 'Inactivo',
-    // B7: `GET /suppliers` does not expose aggregates yet.
-    batchesLabel: '—',
-    lastEntryLabel: '—',
+    batchesLabel: formatCount(supplier.batch_count),
+    lastEntryLabel: formatDateTime(supplier.last_entry_at),
   }))
 }
 

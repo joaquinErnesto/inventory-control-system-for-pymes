@@ -1,3 +1,4 @@
+from datetime import datetime
 from decimal import Decimal
 
 from app.models.core import (
@@ -73,6 +74,11 @@ def test_register_loss_success(
     assert body["data"]["quantity_lost"] == 5
 
     assert body["data"]["reason"] == LossReason.DAMAGED.value
+
+    # B3: the response carries the joined display names.
+    assert body["data"]["product_name"] == product.name
+    assert body["data"]["batch_number"] == "LOSS-001"
+    assert body["data"]["username"] == "admin_test"
 
 
 # ==================================================
@@ -395,6 +401,12 @@ def test_get_all_losses_admin(
 
     assert body["pagination"]["total_pages"] == 1
 
+    # B3: the list resolves product, batch and user names by joins.
+    for row in body["data"]:
+        assert isinstance(row["product_name"], str) and row["product_name"]
+        assert "batch_number" in row
+        assert isinstance(row["username"], str) and row["username"]
+
 
 # ==================================================
 # GET ALL LOSSES EMPLOYEE ONLY SEES OWN RECORDS
@@ -567,6 +579,10 @@ def test_get_loss_by_id_success(
     assert body["data"]["id"] == loss_log.id
     assert body["data"]["batch_id"] == loss_log.batch_id
     assert body["data"]["quantity_lost"] == loss_log.quantity_lost
+    # B3: the detail carries the joined display names.
+    assert body["data"]["product_name"] == loss_log.batch.product.name
+    assert body["data"]["batch_number"] == loss_log.batch.batch_number
+    assert body["data"]["username"] == loss_log.user.username
 
 
 def test_get_loss_by_id_not_found(
@@ -717,6 +733,10 @@ def test_get_loss_by_id_success(
     assert body["data"]["id"] == loss_log.id
     assert body["data"]["batch_id"] == loss_log.batch_id
     assert body["data"]["quantity_lost"] == loss_log.quantity_lost
+    # B3: the detail carries the joined display names.
+    assert body["data"]["product_name"] == loss_log.batch.product.name
+    assert body["data"]["batch_number"] == loss_log.batch.batch_number
+    assert body["data"]["username"] == loss_log.user.username
 
 
 # ==================================================
@@ -936,3 +956,222 @@ def test_get_loss_invalid_id_validation(
     assert len(body["errors"]) >= 1
 
     assert body["errors"][0]["field"] == "path -> loss_id"
+
+# ==================================================
+# B5: LOSS FILTERS
+# ==================================================
+
+def test_get_all_losses_filters_by_product(
+    client,
+    admin_headers,
+    loss_log_factory,
+    inventory_batch_factory,
+    product_factory,
+):
+    """
+    B5: product_id filters through the batch's product.
+    """
+
+    first_product = product_factory()
+
+    second_product = product_factory()
+
+    first_batch = inventory_batch_factory(product=first_product)
+
+    second_batch = inventory_batch_factory(product=second_product)
+
+    loss_log_factory(batch=first_batch)
+
+    loss_log_factory(batch=second_batch)
+
+    loss_log_factory(batch=second_batch)
+
+    response = client.get(
+        f"/api/v1/losses/?product_id={first_product.id}",
+        headers=admin_headers,
+    )
+
+    assert response.status_code == 200
+
+    rows = response.json()["data"]
+
+    assert len(rows) == 1
+
+    assert rows[0]["batch_id"] == first_batch.id
+
+
+def test_get_all_losses_filters_by_reason(
+    client,
+    admin_headers,
+    loss_log_factory,
+):
+    """
+    B5: reason only returns records with that motive.
+    """
+
+    loss_log_factory(reason=LossReason.EXPIRED)
+
+    loss_log_factory(reason=LossReason.DAMAGED)
+
+    loss_log_factory(reason=LossReason.DAMAGED)
+
+    response = client.get(
+        "/api/v1/losses/?reason=Damaged",
+        headers=admin_headers,
+    )
+
+    assert response.status_code == 200
+
+    rows = response.json()["data"]
+
+    assert len(rows) == 2
+
+    assert all(row["reason"] == "Damaged" for row in rows)
+
+
+def test_get_all_losses_filters_by_user_for_admin(
+    client,
+    admin_headers,
+    loss_log_factory,
+    user_factory,
+):
+    """
+    B5: administrators can filter by the user who registered the loss.
+    """
+
+    first_user = user_factory()
+
+    second_user = user_factory()
+
+    loss_log_factory(user=first_user)
+
+    loss_log_factory(user=second_user)
+
+    loss_log_factory(user=second_user)
+
+    response = client.get(
+        f"/api/v1/losses/?user_id={first_user.id}",
+        headers=admin_headers,
+    )
+
+    assert response.status_code == 200
+
+    rows = response.json()["data"]
+
+    assert len(rows) == 1
+
+    assert rows[0]["user_id"] == first_user.id
+
+
+def test_get_all_losses_filters_by_date_range(
+    client,
+    admin_headers,
+    loss_log_factory,
+):
+    """
+    B5: start_date and end_date bound logged_at inclusively.
+    """
+
+    loss_log_factory(logged_at=datetime(2026, 12, 1, 10, 0, 0))
+
+    target = loss_log_factory(logged_at=datetime(2026, 12, 10, 10, 0, 0))
+
+    loss_log_factory(logged_at=datetime(2026, 12, 20, 10, 0, 0))
+
+    response = client.get(
+        "/api/v1/losses/?start_date=2026-12-05T00:00:00"
+        "&end_date=2026-12-15T23:59:59",
+        headers=admin_headers,
+    )
+
+    assert response.status_code == 200
+
+    rows = response.json()["data"]
+
+    assert len(rows) == 1
+
+    assert rows[0]["id"] == target.id
+
+
+def test_get_all_losses_filter_end_date_before_start_date_returns_400(
+    client,
+    admin_headers,
+    loss_log_factory,
+):
+    """
+    B5: an inverted range is a client error, not an empty page.
+    """
+
+    loss_log_factory()
+
+    response = client.get(
+        "/api/v1/losses/?start_date=2026-12-20T00:00:00"
+        "&end_date=2026-12-01T00:00:00",
+        headers=admin_headers,
+    )
+
+    assert response.status_code == 400
+
+    body = response.json()
+
+    assert body["success"] is False
+
+    assert body["message"] == (
+        "start_date must be earlier than or equal to end_date."
+    )
+
+
+def test_get_all_losses_employee_cannot_widen_scope_with_user_filter(
+    client,
+    employee_headers,
+    employee_user,
+    loss_log_factory,
+    user_factory,
+):
+    """
+    B5: an employee asking for another user's records still gets only their own.
+    """
+
+    other_user = user_factory()
+
+    loss_log_factory(user=employee_user)
+
+    loss_log_factory(user=other_user)
+
+    response = client.get(
+        f"/api/v1/losses/?user_id={other_user.id}",
+        headers=employee_headers,
+    )
+
+    assert response.status_code == 200
+
+    rows = response.json()["data"]
+
+    assert len(rows) == 1
+
+    assert rows[0]["user_id"] == employee_user.id
+
+
+def test_get_all_losses_filter_invalid_reason_returns_422(
+    client,
+    admin_headers,
+    loss_log_factory,
+):
+    """
+    B5: unknown reasons are rejected with the standard 422 envelope.
+    """
+
+    loss_log_factory()
+
+    response = client.get(
+        "/api/v1/losses/?reason=Stolen",
+        headers=admin_headers,
+    )
+
+    assert response.status_code == 422
+
+    body = response.json()
+
+    assert body["message"] == "Validation error."
+
+    assert len(body["errors"]) >= 1

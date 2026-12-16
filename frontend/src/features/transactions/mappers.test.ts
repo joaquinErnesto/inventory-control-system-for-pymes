@@ -17,6 +17,9 @@ function transaction(
     loss_id: null,
     notes: '  Despacho mostrador  ',
     performed_at: '2026-11-22T10:36:00',
+    product_name: 'Leche entera 1L',
+    batch_number: 'B-LEC-001',
+    username: 'vendedor',
     ...overrides,
   }
 }
@@ -38,15 +41,9 @@ function response(
   }
 }
 
-const names = {
-  productNames: new Map([[11, 'Leche entera 1L']]),
-  batchNumbers: new Map([[4, 'B-LEC-001']]),
-  userNames: new Map([[2, 'vendedor']]),
-}
-
 describe('mapMovements', () => {
-  it('FR-MOV-03: resuelve producto, lote y usuario por catálogo', () => {
-    const page = mapMovements(response([transaction()]), names)
+  it('FR-MOV-03: usa producto, lote y usuario unidos por el backend', () => {
+    const page = mapMovements(response([transaction()]))
     const [row] = page.items
 
     expect(row.productName).toBe('Leche entera 1L')
@@ -54,12 +51,15 @@ describe('mapMovements', () => {
     expect(row.userName).toBe('vendedor')
   })
 
-  it('FR-MOV-03: muestra — cuando el catálogo no trae el nombre', () => {
+  it('FR-MOV-03: deja los nombres ausentes en null', () => {
     const page = mapMovements(
       response([
-        transaction({ product_id: 999, batch_id: 998, user_id: 997 }),
+        transaction({
+          product_name: null,
+          batch_number: null,
+          username: null,
+        }),
       ]),
-      names,
     )
     const [row] = page.items
 
@@ -69,7 +69,7 @@ describe('mapMovements', () => {
   })
 
   it('FR-MOV-02: formatea la fecha de ejecución en locale es', () => {
-    const page = mapMovements(response([transaction()]), names)
+    const page = mapMovements(response([transaction()]))
 
     expect(page.items[0].performedAt).toBe('22 nov 2026, 10:36')
   })
@@ -81,7 +81,6 @@ describe('mapMovements', () => {
         transaction({ id: 2, transaction_type: 'LOSS', quantity_changed: -1 }),
         transaction({ id: 3, transaction_type: 'ADJUSTMENT', quantity_changed: 0 }),
       ]),
-      names,
     )
 
     expect(page.items.map((row) => row.typeLabel)).toEqual([
@@ -99,7 +98,6 @@ describe('mapMovements', () => {
   it('FR-MOV-03: normaliza notas vacías a null', () => {
     const page = mapMovements(
       response([transaction({ notes: '   ' }), transaction({ id: 2, notes: null })]),
-      names,
     )
 
     expect(page.items[0].notes).toBeNull()
@@ -107,20 +105,17 @@ describe('mapMovements', () => {
   })
 
   it('FR-MOV-01: conserva la paginación real del backend', () => {
-    const page = mapMovements(
-      {
-        ...response([transaction()]),
-        pagination: {
-          page: 2,
-          page_size: 20,
-          total_items: 45,
-          total_pages: 3,
-          has_next: true,
-          has_previous: true,
-        },
+    const page = mapMovements({
+      ...response([transaction()]),
+      pagination: {
+        page: 2,
+        page_size: 20,
+        total_items: 45,
+        total_pages: 3,
+        has_next: true,
+        has_previous: true,
       },
-      names,
-    )
+    })
 
     expect(page.pagination).toEqual({
       page: 2,

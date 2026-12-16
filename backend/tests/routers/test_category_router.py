@@ -897,3 +897,40 @@ def test_delete_category_twice(
 
     assert body["success"] is False
     assert body["message"] == "Category not found."
+
+
+# ==================================================
+# B7: PRODUCT COUNT AGGREGATE
+# ==================================================
+
+def test_get_categories_includes_product_count(
+    client,
+    admin_headers,
+    category_factory,
+    product_factory,
+):
+    """
+    B7: each category exposes how many products belong to it,
+    including inactive products, and zero when it is empty.
+    """
+
+    beverages = category_factory(name="Beverages")
+    empty = category_factory(name="Empty")
+
+    product_factory(category=beverages)
+    product_factory(category=beverages, is_active=False)
+
+    response = client.get(
+        "/api/v1/categories/",
+        headers=admin_headers,
+    )
+
+    assert response.status_code == 200
+
+    by_id = {
+        item["id"]: item
+        for item in response.json()["data"]
+    }
+
+    assert by_id[beverages.id]["product_count"] == 2
+    assert by_id[empty.id]["product_count"] == 0

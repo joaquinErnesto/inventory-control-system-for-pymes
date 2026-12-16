@@ -1,9 +1,5 @@
 import Decimal from 'decimal.js'
-import {
-  TRANSACTION_TYPE_LABELS,
-  type TransactionTypeValue,
-} from '../../shared/constants/enums'
-import { formatSignedCount } from '../../shared/lib/counts'
+import { mapAuditBalance } from '../../shared/lib/batchAudit'
 import { formatDate, formatDateTime } from '../../shared/lib/dates'
 import { formatMoney } from '../../shared/lib/money'
 import { mapPage, type PageModel } from '../../shared/lib/pagination'
@@ -11,7 +7,6 @@ import type { ApiListResponse } from '../../shared/types/api'
 import type {
   BatchAuditDto,
   BatchAuditRow,
-  CatalogItemDto,
   InventoryBatchDetail,
   InventoryBatchDto,
   InventoryBatchPayload,
@@ -76,25 +71,14 @@ function mapBatchFacts(batch: InventoryBatchDto) {
   }
 }
 
-export function mapCatalogNames(
-  response: ApiListResponse<CatalogItemDto>,
-): Map<number, string> {
-  return new Map(response.data.map((item) => [item.id, item.name]))
-}
-
 export function mapBatches(
   response: ApiListResponse<InventoryBatchDto>,
-  productNames: ReadonlyMap<number, string> = new Map(),
-  supplierNames: ReadonlyMap<number, string> = new Map(),
 ): PageModel<InventoryBatchRow> {
   return mapPage(response, (batch) => ({
     ...mapBatchFacts(batch),
-    // B3: `GET /batches` only returns IDs. Resolve with the catalog or show —.
-    productName: productNames.get(batch.product_id) ?? null,
-    supplierName:
-      batch.supplier_id === null
-        ? null
-        : supplierNames.get(batch.supplier_id) ?? null,
+    // B3: the backend serves the joined display names directly.
+    productName: optionalText(batch.product_name),
+    supplierName: optionalText(batch.supplier_name ?? ''),
   }))
 }
 
@@ -107,52 +91,19 @@ export function mapBatchDetail(
 ): InventoryBatchDetail {
   return {
     ...mapBatchFacts(batch),
+    productName: optionalText(batch.product_name),
+    supplierName: optionalText(batch.supplier_name ?? ''),
     notes: optionalText(batch.notes),
   }
 }
 
-function transactionTypeLabel(value: string): string {
-  return Object.hasOwn(TRANSACTION_TYPE_LABELS, value)
-    ? TRANSACTION_TYPE_LABELS[value as TransactionTypeValue]
-    : value
-}
-
 /**
  * FR-INV-06 / FR-INV-07: renders the audit trail returned by the admin-only
- * `GET /reports/batch-audit/{id}`. The backend already logs the reception as
- * an `IN` movement equal to `initial_quantity`, so that opening row starts at
- * the initial quantity instead of adding it twice. The running balance is the
- * only derived value and is computed with `decimal.js` in ascending order.
+ * `GET /reports/batch-audit/{id}`. The running balance lives in
+ * `shared/lib/batchAudit` so the batch audit report derives it the same way.
  */
 export function mapBatchAudit(audit: BatchAuditDto): BatchAuditRow[] {
-  const ascending = [...audit.audit_trail].sort((left, right) =>
-    left.performed_at.localeCompare(right.performed_at),
-  )
-  let balance = new Decimal(audit.initial_quantity)
-  let openingApplied = false
-
-  return ascending.map((transaction, index) => {
-    const isOpening =
-      !openingApplied &&
-      transaction.type === 'IN' &&
-      transaction.quantity_change === audit.initial_quantity
-
-    if (isOpening) {
-      openingApplied = true
-    } else {
-      balance = balance.plus(transaction.quantity_change)
-    }
-
-    return {
-      id: `${transaction.performed_at}-${index}`,
-      performedAt: formatDateTime(transaction.performed_at),
-      typeLabel: transactionTypeLabel(transaction.type),
-      quantity: transaction.quantity_change,
-      quantityLabel: formatSignedCount(transaction.quantity_change),
-      balanceLabel: balance.toFixed(0),
-      notes: optionalText(transaction.notes),
-    }
-  })
+  return mapAuditBalance(audit)
 }
 
 export function mapBatchFormToPayload(

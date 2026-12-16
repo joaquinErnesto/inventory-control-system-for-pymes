@@ -1,13 +1,11 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
-import type {
-  SortedListParams,
-  SortOrder,
-} from '../../../shared/api/queryKeys'
+import type { SortOrder } from '../../../shared/api/queryKeys'
 import {
   DataTable,
   type DataTablePagination,
 } from '../../../shared/components/data-table/DataTable'
+import { Button } from '../../../shared/components/ui/Button'
 import { buttonVariants } from '../../../shared/components/ui/buttonStyles'
 import { paths } from '../../../shared/constants/navigation'
 import { cn } from '../../../shared/lib/cn'
@@ -19,8 +17,14 @@ import {
   isSalesSortField,
   type SalesSortField,
 } from '../constants'
+import {
+  EMPTY_SALE_FILTERS,
+  buildSaleParams,
+  hasActiveSaleFilters,
+} from '../filters'
 import { useSaleCatalogs } from '../hooks/useSaleCatalogs'
 import { useSales } from '../hooks/useSales'
+import type { SaleFilterValues } from '../types'
 
 const EMPTY_PAGINATION: DataTablePagination = {
   page: 1,
@@ -32,31 +36,28 @@ const EMPTY_PAGINATION: DataTablePagination = {
 }
 
 /**
- * `FR-SALES-08`: sales history. It uses `GET /sales` with server pagination
- * and sorting, resolves the B3 names with the catalogs (or shows the ID when
- * they are not available) and leaves the unsupported filters disabled.
+ * `FR-SALES-08`: sales history. It uses `GET /sales` with server pagination,
+ * sorting, the B5 filters (customer, payment method, payment status and date
+ * range) and the joined customer/cashier names (B3).
  */
 export function SalesHistoryPage() {
   const [page, setPage] = useState(1)
   const [sort, setSort] = useState<SalesSortField>(DEFAULT_SALES_SORT)
   const [order, setOrder] = useState<SortOrder>('desc')
+  const [filters, setFilters] = useState<SaleFilterValues>(EMPTY_SALE_FILTERS)
 
   const catalogs = useSaleCatalogs()
 
-  const params = useMemo<SortedListParams>(
-    () => ({
-      skip: (page - 1) * SALES_PAGE_SIZE,
-      limit: SALES_PAGE_SIZE,
-      sort,
-      order,
-    }),
-    [page, sort, order],
+  const params = useMemo(
+    () => buildSaleParams(filters, page, sort, order),
+    [filters, page, sort, order],
   )
 
-  const sales = useSales(params, catalogs.names)
+  const sales = useSales(params)
 
   const rows = sales.data?.items ?? []
   const pagination = sales.data?.pagination ?? EMPTY_PAGINATION
+  const hasFilters = hasActiveSaleFilters(filters)
 
   const totalLabel =
     pagination.totalItems === 1
@@ -75,6 +76,16 @@ export function SalesHistoryPage() {
       setOrder('asc')
     }
 
+    setPage(1)
+  }
+
+  function handleFiltersChange(next: SaleFilterValues) {
+    setFilters(next)
+    setPage(1)
+  }
+
+  function handleFiltersReset() {
+    setFilters(EMPTY_SALE_FILTERS)
     setPage(1)
   }
 
@@ -108,20 +119,45 @@ export function SalesHistoryPage() {
         isError={sales.isError}
         error={sales.error}
         onRetry={() => void sales.refetch()}
-        emptyTitle="No hay ventas registradas."
-        emptyDescription="Cuando se registre una venta aparecerá aquí con su recibo."
-        emptyAction={
-          <Link
-            to={paths.pos}
-            className={cn(
-              buttonVariants({ variant: 'ghost' }),
-              'h-8 border border-line px-3',
-            )}
-          >
-            Ir al punto de venta
-          </Link>
+        emptyTitle={
+          hasFilters
+            ? 'No hay ventas con estos filtros.'
+            : 'No hay ventas registradas.'
         }
-        toolbar={<SaleFilters />}
+        emptyDescription={
+          hasFilters
+            ? 'Ajusta el rango de fechas, el cliente o el pago, o limpia los filtros para ver todas las ventas.'
+            : 'Cuando se registre una venta aparecerá aquí con su recibo.'
+        }
+        emptyAction={
+          hasFilters ? (
+            <Button
+              variant="ghost"
+              className="h-8 border border-line px-3"
+              onClick={handleFiltersReset}
+            >
+              Limpiar filtros
+            </Button>
+          ) : (
+            <Link
+              to={paths.pos}
+              className={cn(
+                buttonVariants({ variant: 'ghost' }),
+                'h-8 border border-line px-3',
+              )}
+            >
+              Ir al punto de venta
+            </Link>
+          )
+        }
+        toolbar={
+          <SaleFilters
+            filters={filters}
+            onChange={handleFiltersChange}
+            onReset={handleFiltersReset}
+            customerOptions={catalogs.customerOptions}
+          />
+        }
         sort={{ field: sort, order }}
         onSort={handleSort}
         pagination={pagination}

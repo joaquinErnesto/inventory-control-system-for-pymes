@@ -43,6 +43,9 @@ function transaction(
     loss_id: null,
     notes: 'Despacho mostrador',
     performed_at: '2026-11-22T10:36:00',
+    product_name: 'Leche entera 1L',
+    batch_number: 'B-LEC-001',
+    username: 'admin_test',
     ...overrides,
   }
 }
@@ -401,7 +404,7 @@ describe('MovementsPage', () => {
     expect(calls).toBe(2)
   })
 
-  it('FR-MOV-03: el admin resuelve los nombres con los catálogos', async () => {
+  it('FR-MOV-03: el admin ve los nombres unidos y los catálogos de filtros', async () => {
     renderMovementsPage('admin')
 
     const table = currentTable()
@@ -409,18 +412,21 @@ describe('MovementsPage', () => {
     expect(await within(table).findByText('Leche entera 1L')).toBeInTheDocument()
     expect(within(table).getByText('B-LEC-001')).toBeInTheDocument()
     expect(within(table).getByText('admin_test')).toBeInTheDocument()
+    // The catalogs still feed the B5 filter selectors.
     await waitFor(() => expect(productCatalogRequests).toBe(1))
     await waitFor(() => expect(userCatalogRequests).toBe(1))
   })
 
-  it('FR-MOV-03: el empleado usa su propio nombre y no carga usuarios', async () => {
+  it('FR-MOV-03: el empleado ve el nombre unido y no carga usuarios', async () => {
     server.use(
       mswHttp.get(`${API}/inventory-transactions/`, ({ request }) => {
         movementRequests.push(new URL(request.url))
 
         return HttpResponse.json({
           success: true,
-          data: [transaction({ user_id: 2 })],
+          data: [
+            transaction({ user_id: 2, username: 'employee_test' }),
+          ],
           pagination: pagination(1, 20, 1),
         })
       }),

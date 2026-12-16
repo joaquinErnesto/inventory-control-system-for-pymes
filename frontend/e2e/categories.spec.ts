@@ -108,8 +108,8 @@ test.describe('Categorías: CRUD y eliminación bloqueada', () => {
     const blockedRow = page.getByRole('row').filter({ hasText: blockedName })
 
     await expect(blockedRow).toBeVisible()
-    // Columnas: Categoría, Productos, Acciones. B7: el backend no expone conteos.
-    await expect(blockedRow.getByRole('cell').nth(1)).toHaveText('—')
+    // Columnas: Categoría, Productos, Acciones. La categoría tiene 1 producto.
+    await expect(blockedRow.getByRole('cell').nth(1)).toHaveText('1')
     await blockedRow
       .getByRole('button', { name: `Eliminar ${blockedName}` })
       .click()

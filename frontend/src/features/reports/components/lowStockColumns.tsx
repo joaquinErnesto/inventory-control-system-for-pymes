@@ -2,10 +2,6 @@ import type { DataTableColumn } from '../../../shared/components/data-table/Data
 import { formatCount } from '../../../shared/lib/counts'
 import type { LowStockRow } from '../types'
 
-/**
- * `FR-REP-02`: the report has no category or last-entry field (B7), so both
- * columns stay visible with `—` instead of being invented.
- */
 export const LOW_STOCK_COLUMNS: readonly DataTableColumn<LowStockRow>[] = [
   {
     id: 'product',
@@ -46,11 +42,11 @@ export const LOW_STOCK_COLUMNS: readonly DataTableColumn<LowStockRow>[] = [
   {
     id: 'category',
     header: 'Categoría',
-    cell: () => '—',
+    cell: (row) => row.categoryName,
   },
   {
     id: 'last_entry',
     header: 'Última entrada',
-    cell: () => '—',
+    cell: (row) => row.lastEntryLabel,
   },
 ]

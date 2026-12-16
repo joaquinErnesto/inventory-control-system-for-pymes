@@ -14,7 +14,7 @@ export function AppBreadcrumb() {
     <nav aria-label="Migas de pan" className="min-w-0">
       <ol className="flex min-w-0 items-center gap-2 text-sm">
         <li className="shrink-0 text-muted">{location.section}</li>
-        <li aria-hidden="true" className="shrink-0 text-muted/60">
+        <li aria-hidden="true" className="shrink-0 text-muted">
           <Icon name="chevron_right" className="text-base" />
         </li>
         <li className="min-w-0">

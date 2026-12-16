@@ -33,6 +33,12 @@ def test_get_inventory_transactions_success(
     assert len(body["data"]) == 2
     assert body["pagination"]["total_items"] == 2
 
+    # B3: every row resolves product, batch and cashier names in the response.
+    for row in body["data"]:
+        assert isinstance(row["product_name"], str) and row["product_name"]
+        assert "batch_number" in row
+        assert isinstance(row["username"], str) and row["username"]
+
 
 # ==================================================
 # EMPLOYEE ONLY SEES OWN TRANSACTIONS

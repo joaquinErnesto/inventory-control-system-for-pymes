@@ -1439,3 +1439,50 @@ def test_delete_supplier_twice_returns_not_found(
 
     assert body["success"] is False
     assert body["message"] == "Supplier not found."
+
+
+# ==================================================
+# B7: BATCH AGGREGATES
+# ==================================================
+
+def test_get_all_suppliers_includes_batch_aggregates(
+    client,
+    admin_headers,
+    supplier_factory,
+    inventory_batch_factory,
+):
+    """
+    B7: suppliers expose their batch count and the most recent
+    received_date, or zero/null when they have no batches.
+    """
+
+    from datetime import datetime
+
+    with_batches = supplier_factory(name="Supplier With Batches")
+    empty = supplier_factory(name="Supplier Without Batches")
+
+    inventory_batch_factory(
+        supplier=with_batches,
+        received_date=datetime(2026, 1, 10, 9, 0),
+    )
+    inventory_batch_factory(
+        supplier=with_batches,
+        received_date=datetime(2026, 2, 5, 14, 30),
+    )
+
+    response = client.get(
+        "/api/v1/suppliers/",
+        headers=admin_headers,
+    )
+
+    assert response.status_code == 200
+
+    by_id = {
+        item["id"]: item
+        for item in response.json()["data"]
+    }
+
+    assert by_id[with_batches.id]["batch_count"] == 2
+    assert by_id[with_batches.id]["last_entry_at"] == "2026-02-05T14:30:00"
+    assert by_id[empty.id]["batch_count"] == 0
+    assert by_id[empty.id]["last_entry_at"] is None

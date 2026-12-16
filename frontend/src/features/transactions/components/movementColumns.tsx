@@ -3,7 +3,7 @@ import { cn } from '../../../shared/lib/cn'
 import type { MovementRow } from '../types'
 
 const TYPE_CLASSES: Record<string, string> = {
-  IN: 'bg-success/10 text-success',
+  IN: 'bg-success/10 text-[#1F5A42]',
   OUT: 'bg-sky/10 text-sky',
   LOSS: 'bg-danger/10 text-danger',
   ADJUSTMENT: 'bg-muted/10 text-muted',

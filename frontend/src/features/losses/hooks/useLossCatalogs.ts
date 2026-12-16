@@ -7,24 +7,19 @@ import {
 import { useAuth } from '../../../shared/auth/useAuth'
 import { LOSS_CATALOG_LIMIT, LOSS_CATALOG_STALE_TIME } from '../constants'
 import {
-  fetchLossBatchCatalog,
   fetchLossProductCatalog,
   fetchLossUserCatalog,
 } from '../services/lossesService'
-import type { LossCatalogNames } from '../types'
+import type {
+  LossFilterProductOption,
+  LossFilterUserOption,
+} from '../types'
 
 const PRODUCT_CATALOG_PARAMS: SortedListParams = {
   skip: 0,
   limit: LOSS_CATALOG_LIMIT,
   sort: 'name',
   order: 'asc',
-}
-
-const BATCH_CATALOG_PARAMS: SortedListParams = {
-  skip: 0,
-  limit: LOSS_CATALOG_LIMIT,
-  sort: 'received_date',
-  order: 'desc',
 }
 
 const USER_CATALOG_PARAMS: SortedListParams = {
@@ -35,9 +30,10 @@ const USER_CATALOG_PARAMS: SortedListParams = {
 }
 
 /**
- * `FR-LOSS-06`: B3 names for the list. Batches carry `product_id`, so the
- * product name is resolved without a call per row. `GET /users` is admin-only:
- * the employee knows their own name from `useAuth()` and the rest render `—`.
+ * `FR-LOSS-06`: `B5` filter options from the real catalogs. The list rows get
+ * their display names joined from `GET /losses` (B3), so no batch catalog or
+ * lookup map is needed here. `GET /users` is admin-only because only
+ * administrators can filter by user.
  */
 export function useLossCatalogs() {
   const { user } = useAuth()
@@ -49,12 +45,6 @@ export function useLossCatalogs() {
     staleTime: LOSS_CATALOG_STALE_TIME,
   })
 
-  const batches = useQuery({
-    queryKey: queryKeys.batches.list(BATCH_CATALOG_PARAMS),
-    queryFn: () => fetchLossBatchCatalog(BATCH_CATALOG_PARAMS),
-    staleTime: LOSS_CATALOG_STALE_TIME,
-  })
-
   const users = useQuery({
     queryKey: queryKeys.users.list(USER_CATALOG_PARAMS),
     queryFn: () => fetchLossUserCatalog(USER_CATALOG_PARAMS),
@@ -62,60 +52,28 @@ export function useLossCatalogs() {
     staleTime: LOSS_CATALOG_STALE_TIME,
   })
 
-  const productNames = useMemo(
+  const productOptions = useMemo<LossFilterProductOption[]>(
     () =>
-      new Map<number, string>(
-        (products.data?.data ?? []).map(
-          (product) => [product.id, product.name] as const,
-        ),
-      ),
+      (products.data?.data ?? []).map((product) => ({
+        id: product.id,
+        label: product.name,
+      })),
     [products.data],
   )
 
-  const batchNumbers = useMemo(() => {
-    const labels = new Map<number, string>()
-
-    for (const batch of batches.data?.data ?? []) {
-      if (batch.batch_number) {
-        labels.set(batch.id, batch.batch_number)
-      }
-    }
-
-    return labels
-  }, [batches.data])
-
-  const batchProducts = useMemo(() => {
-    const productsByBatch = new Map<number, number>()
-
-    for (const batch of batches.data?.data ?? []) {
-      productsByBatch.set(batch.id, batch.product_id)
-    }
-
-    return productsByBatch
-  }, [batches.data])
-
-  const userNames = useMemo(() => {
-    const labels = new Map<number, string>()
-
-    for (const catalogUser of users.data?.data ?? []) {
-      labels.set(catalogUser.id, catalogUser.username)
-    }
-
-    if (user) {
-      labels.set(user.id, user.username)
-    }
-
-    return labels
-  }, [users.data, user])
-
-  const names = useMemo<LossCatalogNames>(
-    () => ({ productNames, batchNumbers, batchProducts, userNames }),
-    [productNames, batchNumbers, batchProducts, userNames],
+  const userOptions = useMemo<LossFilterUserOption[]>(
+    () =>
+      (users.data?.data ?? []).map((catalogUser) => ({
+        id: catalogUser.id,
+        label: catalogUser.username,
+      })),
+    [users.data],
   )
 
   return {
-    names,
-    catalogsUnavailable: products.isError || batches.isError,
+    productOptions,
+    userOptions,
+    catalogsUnavailable: products.isError,
     usersUnavailable: isAdmin && users.isError,
   }
 }

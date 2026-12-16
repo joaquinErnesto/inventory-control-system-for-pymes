@@ -149,6 +149,7 @@ def get_products(
         "base_price": models.Product.base_price,
         "created_at": models.Product.created_at,
         "min_stock_threshold": models.Product.min_stock_threshold,
+        "stock": models.Product.stock,
     }
     
     query = db.query(models.Product)

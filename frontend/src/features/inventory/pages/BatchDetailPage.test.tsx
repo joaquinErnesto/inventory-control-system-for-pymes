@@ -10,11 +10,7 @@ import { paths } from '../../../shared/constants/navigation'
 import { formatDate, formatDateTime } from '../../../shared/lib/dates'
 import { formatMoney } from '../../../shared/lib/money'
 import { authContextValue } from '../../../test/auth'
-import type {
-  BatchAuditDto,
-  InventoryBatchDto,
-  NamedEntityDto,
-} from '../types'
+import type { BatchAuditDto, InventoryBatchDto } from '../types'
 import { BatchDetailPage } from './BatchDetailPage'
 
 const API = import.meta.env.VITE_API_BASE_URL
@@ -35,15 +31,14 @@ function batch(): InventoryBatchDto {
     notes: 'Factura 0042',
     created_by_user_id: 1,
     received_date: '2026-12-10T09:30:00',
+    product_name: 'Leche entera 1L',
+    supplier_name: 'Distribuidora Oriente',
   }
 }
 
-const product: NamedEntityDto = { id: 11, name: 'Leche entera 1L' }
-const supplier: NamedEntityDto = { id: 4, name: 'Distribuidora Oriente' }
-
 const audit: BatchAuditDto = {
   batch_id: 77,
-  product_name: product.name,
+  product_name: 'Leche entera 1L',
   batch_number: 'B-LEC-002',
   initial_quantity: 60,
   current_quantity: 60,
@@ -85,12 +80,6 @@ const server = setupServer(
       message: 'Inventory batch retrieved successfully',
       data: batch(),
     }),
-  ),
-  mswHttp.get(`${API}/products/11`, () =>
-    HttpResponse.json({ success: true, data: product }),
-  ),
-  mswHttp.get(`${API}/suppliers/4`, () =>
-    HttpResponse.json({ success: true, data: supplier }),
   ),
   mswHttp.get(`${API}/reports/batch-audit/77`, () => {
     auditRequests += 1

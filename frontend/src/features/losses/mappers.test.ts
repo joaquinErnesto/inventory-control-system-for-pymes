@@ -11,7 +11,6 @@ import {
 } from './mappers'
 import type {
   LossBatchDto,
-  LossCatalogNames,
   LossLogDto,
   LossProductDto,
 } from './types'
@@ -40,20 +39,16 @@ function loss(overrides: Partial<LossLogDto> = {}): LossLogDto {
     reason: 'Expired',
     notes: 'Producto vencido en estante',
     logged_at: '2026-12-11T09:30:00',
+    product_name: 'Leche entera 1L',
+    batch_number: 'B-LEC-001',
+    username: 'admin_test',
     ...overrides,
   }
 }
 
-const names: LossCatalogNames = {
-  productNames: new Map([[11, 'Leche entera 1L']]),
-  batchNumbers: new Map([[31, 'B-LEC-001']]),
-  batchProducts: new Map([[31, 11]]),
-  userNames: new Map([[1, 'admin_test']]),
-}
-
 describe('mapLosses', () => {
-  it('FR-LOSS-06: resuelve producto, lote y usuario con los catálogos', () => {
-    const page = mapLosses(listResponse([loss()]), names)
+  it('FR-LOSS-06: usa producto, lote y usuario unidos por el backend', () => {
+    const page = mapLosses(listResponse([loss()]))
 
     expect(page.items).toEqual([
       {
@@ -72,12 +67,11 @@ describe('mapLosses', () => {
   })
 
   it('FR-LOSS-06: deja los nombres ausentes en null y no inventa texto', () => {
-    const page = mapLosses(listResponse([loss({ batch_id: 999, user_id: 42 })]), {
-      productNames: new Map(),
-      batchNumbers: new Map(),
-      batchProducts: new Map(),
-      userNames: new Map(),
-    })
+    const page = mapLosses(
+      listResponse([
+        loss({ product_name: null, batch_number: null, username: null }),
+      ]),
+    )
 
     expect(page.items[0].productName).toBeNull()
     expect(page.items[0].batchLabel).toBeNull()
@@ -91,7 +85,6 @@ describe('mapLosses', () => {
         loss({ id: 4, reason: 'Theft' }),
         loss({ id: 5, reason: 'Other' }),
       ]),
-      names,
     )
 
     expect(page.items.map((row) => row.reason)).toEqual([
@@ -117,7 +110,6 @@ describe('mapLossSummary', () => {
         loss({ id: 2, reason: 'Expired', quantity_lost: 2 }),
         loss({ id: 3, reason: 'Theft', quantity_lost: 1 }),
       ]),
-      names,
     ).items
 
     const summary = mapLossSummary(rows, 42)

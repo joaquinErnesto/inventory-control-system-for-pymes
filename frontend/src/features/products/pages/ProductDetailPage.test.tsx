@@ -32,6 +32,7 @@ function product(overrides: Partial<ProductDto> = {}): ProductDto {
     min_stock_threshold: 4,
     is_active: true,
     created_at: '2026-12-01T09:00:00',
+    stock: 42,
     ...overrides,
   }
 }
@@ -46,8 +47,11 @@ function movement(overrides: Partial<ProductMovementDto> = {}): ProductMovementD
   return {
     id: 1,
     product_id: 11,
+    product_name: 'Producto alpha',
     batch_id: 5,
+    batch_number: 'B-PRO-001',
     user_id: 2,
+    username: 'vendedor',
     quantity_changed: 5,
     transaction_type: 'IN',
     sale_id: null,
@@ -194,7 +198,7 @@ describe('ProductDetailPage', () => {
     expect(request.searchParams.get('order')).toBe('desc')
   })
 
-  it('FR-PROD-07: el stock del detalle muestra — sin sumar lotes', async () => {
+  it('FR-PROD-07: el stock del detalle viene del backend, sin sumar lotes', async () => {
     renderDetailPage()
 
     await screen.findByRole('heading', { name: 'Producto alpha' })
@@ -203,7 +207,7 @@ describe('ProductDetailPage', () => {
     const stockItem = stockLabel.closest('div')
 
     expect(stockItem).not.toBeNull()
-    expect(within(stockItem as HTMLElement).getByText('—')).toBeInTheDocument()
+    expect(within(stockItem as HTMLElement).getByText('42')).toBeInTheDocument()
     expect(batchRequests).toHaveLength(0)
   })
 

@@ -7,7 +7,10 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     globals: true,
-    include: ['src/**/*.{test,spec}.{ts,tsx}'],
+    include: [
+      'src/**/*.{test,spec}.{ts,tsx}',
+      'tests/**/*.test.ts',
+    ],
     // Lazy route chunks are transformed on first import; with many jsdom
     // environments competing for the machine, the 5 s default is too tight.
     testTimeout: 15000,

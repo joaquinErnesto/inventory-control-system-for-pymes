@@ -1,14 +1,12 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
-import type {
-  SortedListParams,
-  SortOrder,
-} from '../../../shared/api/queryKeys'
+import type { SortOrder } from '../../../shared/api/queryKeys'
 import { useAuth } from '../../../shared/auth/useAuth'
 import {
   DataTable,
   type DataTablePagination,
 } from '../../../shared/components/data-table/DataTable'
+import { Button } from '../../../shared/components/ui/Button'
 import { buttonVariants } from '../../../shared/components/ui/buttonStyles'
 import { paths } from '../../../shared/constants/navigation'
 import { cn } from '../../../shared/lib/cn'
@@ -21,9 +19,15 @@ import {
   isLossSortField,
   type LossSortField,
 } from '../constants'
+import {
+  EMPTY_LOSS_FILTERS,
+  buildLossParams,
+  hasActiveLossFilters,
+} from '../filters'
 import { useLossCatalogs } from '../hooks/useLossCatalogs'
 import { useLosses } from '../hooks/useLosses'
 import { mapLossSummary } from '../mappers'
+import type { LossFilterValues } from '../types'
 
 const EMPTY_PAGINATION: DataTablePagination = {
   page: 1,
@@ -37,32 +41,30 @@ const EMPTY_PAGINATION: DataTablePagination = {
 /**
  * `FR-LOSS-01`: the list reads `GET /losses`, which already scopes an employee
  * to their own records. `FR-LOSS-05` adds the computed summary that replaces
- * the acta/folio/daily table, and `FR-LOSS-06` leaves the B5 filters disabled.
+ * the acta/folio/daily table, and `FR-LOSS-06` connects the B5 server filters
+ * (product, reason, user and date range).
  */
 export function LossesPage() {
   const [page, setPage] = useState(1)
   const [sort, setSort] = useState<LossSortField>(DEFAULT_LOSS_SORT)
   const [order, setOrder] = useState<SortOrder>('desc')
+  const [filters, setFilters] = useState<LossFilterValues>(EMPTY_LOSS_FILTERS)
 
   const { user } = useAuth()
   const isAdmin = user?.role === 'admin'
 
   const catalogs = useLossCatalogs()
 
-  const params = useMemo<SortedListParams>(
-    () => ({
-      skip: (page - 1) * LOSS_PAGE_SIZE,
-      limit: LOSS_PAGE_SIZE,
-      sort,
-      order,
-    }),
-    [page, sort, order],
+  const params = useMemo(
+    () => buildLossParams(filters, page, sort, order),
+    [filters, page, sort, order],
   )
 
-  const losses = useLosses(params, catalogs.names)
+  const losses = useLosses(params)
 
-  const rows = losses.data?.items ?? []
+  const rows = useMemo(() => losses.data?.items ?? [], [losses.data])
   const pagination = losses.data?.pagination ?? EMPTY_PAGINATION
+  const hasFilters = hasActiveLossFilters(filters)
 
   const summary = useMemo(
     () => mapLossSummary(rows, pagination.totalItems),
@@ -86,6 +88,16 @@ export function LossesPage() {
       setOrder('asc')
     }
 
+    setPage(1)
+  }
+
+  function handleFiltersChange(next: LossFilterValues) {
+    setFilters(next)
+    setPage(1)
+  }
+
+  function handleFiltersReset() {
+    setFilters(EMPTY_LOSS_FILTERS)
     setPage(1)
   }
 
@@ -128,20 +140,47 @@ export function LossesPage() {
         isError={losses.isError}
         error={losses.error}
         onRetry={() => void losses.refetch()}
-        emptyTitle="No hay pérdidas registradas."
-        emptyDescription="Cuando se registre una pérdida aparecerá aquí con su lote y su motivo."
-        emptyAction={
-          <Link
-            to={paths.lossNew}
-            className={cn(
-              buttonVariants({ variant: 'ghost' }),
-              'h-8 border border-line px-3',
-            )}
-          >
-            Registrar la primera pérdida
-          </Link>
+        emptyTitle={
+          hasFilters
+            ? 'No hay pérdidas con estos filtros.'
+            : 'No hay pérdidas registradas.'
         }
-        toolbar={<LossFilters />}
+        emptyDescription={
+          hasFilters
+            ? 'Ajusta el rango de fechas, el producto o el motivo, o limpia los filtros para ver todas las pérdidas permitidas.'
+            : 'Cuando se registre una pérdida aparecerá aquí con su lote y su motivo.'
+        }
+        emptyAction={
+          hasFilters ? (
+            <Button
+              variant="ghost"
+              className="h-8 border border-line px-3"
+              onClick={handleFiltersReset}
+            >
+              Limpiar filtros
+            </Button>
+          ) : (
+            <Link
+              to={paths.lossNew}
+              className={cn(
+                buttonVariants({ variant: 'ghost' }),
+                'h-8 border border-line px-3',
+              )}
+            >
+              Registrar la primera pérdida
+            </Link>
+          )
+        }
+        toolbar={
+          <LossFilters
+            filters={filters}
+            onChange={handleFiltersChange}
+            onReset={handleFiltersReset}
+            productOptions={catalogs.productOptions}
+            userOptions={catalogs.userOptions}
+            canFilterByUser={isAdmin}
+          />
+        }
         sort={{ field: sort, order }}
         onSort={handleSort}
         pagination={pagination}

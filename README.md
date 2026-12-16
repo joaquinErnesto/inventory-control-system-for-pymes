@@ -2,7 +2,30 @@
 
 An inventory management platform for small and medium-sized businesses (PyMEs), built around physical inventory batches, stock movement traceability, and real-time sales reporting.
 
-The repository currently contains the **backend MVP** (FastAPI + SQLAlchemy + MySQL). The `frontend/` directory is reserved for the future client application.
+The repository contains the **backend MVP** (FastAPI + SQLAlchemy + MySQL) and the **web client** (Vite + React 19 + TypeScript), which consumes the API. The client covers the full scope of `SPEC.md`: POS and receipts, sales history, losses, the four reports, catalog management, inventory, users and profile.
+
+---
+
+## Repository layout
+
+| Path | What it holds |
+| --- | --- |
+| `application/backend/` | FastAPI API, SQLAlchemy models, pytest suite and `openapi.json` |
+| `application/frontend/` | React client, Vitest suite, Playwright E2E and contract tests |
+| `database/` | Entity-relationship diagram |
+| `stich/` | Visual references (mockups, never a data source) |
+| `SPEC.md` / `SPEC.en.md` | Product requirements, gaps, traceability and acceptance criteria |
+
+### Run the client
+
+```bash
+cd application/frontend
+cp .env.example .env      # VITE_API_BASE_URL=http://localhost:8000/api/v1
+npm install
+npm run dev               # http://localhost:5173
+```
+
+Quality gates: `npm run lint`, `npm run typecheck`, `npm run test`, `npm run test:coverage`, `npm run test:e2e` and `npm run build`. See `application/frontend/README.md` for details.
 
 ---
 
@@ -10,15 +33,17 @@ The repository currently contains the **backend MVP** (FastAPI + SQLAlchemy + My
 
 | Layer | Technology |
 | --- | --- |
-| Language | Python 3.13 |
-| Framework | FastAPI |
+| Language | Python 3.13 · TypeScript 5.9 |
+| Framework | FastAPI · React 19 + React Router 7 |
 | ORM | SQLAlchemy 2.x (Declarative Base) |
 | Database | MySQL 8.x (PyMySQL driver) |
-| Validation | Pydantic v2 |
+| Validation | Pydantic v2 · Zod |
+| Server state | TanStack Query v5 |
 | Authentication | OAuth2 Password Flow + JWT (`python-jose`) |
 | Password Hashing | Bcrypt |
-| Testing | Pytest + pytest-cov |
-| Config | python-dotenv |
+| Styling | Tailwind CSS v4 |
+| Testing | Pytest + pytest-cov · Vitest + Testing Library + MSW · Playwright + axe |
+| Config | python-dotenv · Vite env |
 
 ---
 
@@ -31,6 +56,7 @@ The repository currently contains the **backend MVP** (FastAPI + SQLAlchemy + My
 - **Loss logging** for expired, damaged, stolen, or otherwise lost stock.
 - **Full inventory transaction ledger** (`IN`, `OUT`, `LOSS`, `ADJUSTMENT`) with links to sales and losses.
 - **Reports**: low stock, expiring inventory, sales performance, and per-batch audit trails.
+- **User management**: admin-only accounts, admin password resets, self-service password change and debounced username search.
 - **Standardized API responses**, centralized exception handlers, request logging, and CORS configuration.
 
 ---
@@ -58,7 +84,11 @@ application/
 │   ├── tests/                      # Unit and integration tests
 │   ├── pytest.ini
 │   └── requirements.txt
-└── frontend/                       # Reserved for the client application
+└── frontend/                       # React client (Vite, React 19, TypeScript)
+    ├── src/                        # features, shared, routes, layouts
+    ├── tests/                      # contract and static audit suites
+    ├── e2e/                        # Playwright specs and fixtures
+    └── README.md                   # client setup, scripts and E2E notes
 ```
 
 ---
@@ -103,6 +133,7 @@ All application routes are prefixed with `/api/v1`.
 | `GET` | `/users/me` | Current authenticated user |
 | `GET` | `/users/search/` | Search users |
 | `GET/PUT/DELETE` | `/users/{user_id}` | Retrieve, update, delete a user |
+| `PUT` | `/users/me/password` | Change the authenticated user's own password |
 | `PUT` | `/users/{user_id}/password` | Change a user password |
 | `GET/POST` | `/batches` | List and register inventory batches |
 | `GET/DELETE` | `/batches/{batch_id}` | Retrieve or delete a batch |
@@ -130,6 +161,7 @@ Interactive documentation is available at `/docs` and the OpenAPI schema at `/op
 - Python 3.13+
 - MySQL 8.x running and reachable
 - A database created for the application (e.g. `inventory_db`)
+- The server, the MySQL session and the client workstations using the `America/Havana` timezone; report and filter days are inclusive local calendar days and are never converted to UTC (`D-06`)
 
 ### 1. Install dependencies
 
@@ -148,7 +180,11 @@ pip install -r requirements.txt
 
 ### 2. Configure the environment
 
-Create `backend/.env` with the following variables:
+Copy the committed template and fill in real values:
+
+```bash
+cp .env.example .env
+```
 
 ```env
 DATABASE_URL=mysql+pymysql://<user>:<password>@<host>:<port>/<database>
@@ -156,9 +192,9 @@ SECRET_KEY=<long-random-secret>
 CORS_ORIGINS=http://localhost:3000,http://localhost:5173
 ```
 
-> `DATABASE_URL` and `SECRET_KEY` are required; the application raises an error at startup if either is missing. Real credentials must never be committed to version control.
+> `DATABASE_URL` and `SECRET_KEY` are required; the application raises an error at startup if either is missing. `.env` is ignored by git and real credentials must never be committed to version control.
 
-For tests, `backend/.env.test` is loaded automatically by `tests/conftest.py` and must define the same variables pointing to an isolated test database.
+For tests, copy `.env.test.example` to `.env.test`. `tests/conftest.py` loads it automatically and it must point to an isolated test database.
 
 ### 3. Run the API
 
@@ -215,4 +251,4 @@ Errors are normalized by the global exception handlers, returning `success: fals
 
 ## Status
 
-This is an MVP under active development. The backend API and its test suite are being expanded, and the frontend client has not been implemented yet.
+The MVP is feature-complete on both sides: the FastAPI backend with its pytest suite and the React client with its Vitest, contract, static-audit and Playwright suites. Remaining work is the Phase 10 polish (screenshots, architecture diagram, deployment, live demo and walkthrough video) plus the open backend gaps listed in `SPEC.md` §9.

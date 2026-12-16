@@ -23,6 +23,7 @@ function category(overrides: Partial<CategoryDto> = {}): CategoryDto {
     id: 3,
     name: 'Despensa',
     description: 'Arroz, aceite y conservas.',
+    product_count: 12,
     ...overrides,
   }
 }
@@ -164,7 +165,7 @@ describe('CategoriesPage', () => {
     expect(listRequests[2].searchParams.get('order')).toBe('desc')
   })
 
-  it('FR-CAT-03: la columna Productos muestra — mientras B7 siga abierta', async () => {
+  it('FR-CAT-03: la columna Productos muestra el product_count real', async () => {
     renderCategoriesPage()
 
     expect(await screen.findByText('Despensa')).toBeInTheDocument()
@@ -178,7 +179,7 @@ describe('CategoriesPage', () => {
     const cells = within(firstRow).getAllByRole('cell')
 
     expect(productsIndex).toBeGreaterThan(-1)
-    expect(cells[productsIndex]).toHaveTextContent('—')
+    expect(cells[productsIndex]).toHaveTextContent('12')
   })
 
   it('FR-CAT-01: los administradores ven crear, editar y eliminar', async () => {

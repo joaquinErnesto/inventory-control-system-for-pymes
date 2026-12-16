@@ -7,6 +7,7 @@ import { MemoryRouter } from 'react-router'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { AuthContext } from '../../../shared/auth/authContext'
 import type { UserRole } from '../../../shared/auth/types'
+import { formatDateTime } from '../../../shared/lib/dates'
 import { authContextValue } from '../../../test/auth'
 import type { SupplierDto, SupplierPayload } from '../types'
 import { SuppliersPage } from './SuppliersPage'
@@ -29,6 +30,8 @@ function supplier(overrides: Partial<SupplierDto> = {}): SupplierDto {
     address: 'Calle Martí #104, Guantánamo',
     is_active: true,
     created_at: '2026-11-18T09:30:00',
+    batch_count: 4,
+    last_entry_at: '2026-11-18T09:30:00',
     ...overrides,
   }
 }
@@ -199,7 +202,7 @@ describe('SuppliersPage', () => {
     expect(listRequests[2].searchParams.get('order')).toBe('desc')
   })
 
-  it('FR-SUP-03: Lotes y Última entrada muestran — mientras B7 siga abierta', async () => {
+  it('FR-SUP-03: Lotes y Última entrada muestran los agregados reales', async () => {
     renderSuppliersPage()
 
     expect(await screen.findByText('Distribuidora Oriente')).toBeInTheDocument()
@@ -217,8 +220,10 @@ describe('SuppliersPage', () => {
 
     expect(batchesIndex).toBeGreaterThan(-1)
     expect(lastEntryIndex).toBeGreaterThan(-1)
-    expect(cells[batchesIndex]).toHaveTextContent('—')
-    expect(cells[lastEntryIndex]).toHaveTextContent('—')
+    expect(cells[batchesIndex]).toHaveTextContent('4')
+    expect(cells[lastEntryIndex]).toHaveTextContent(
+      formatDateTime('2026-11-18T09:30:00'),
+    )
   })
 
   it('FR-SUP-01: los administradores ven crear, editar y eliminar', async () => {

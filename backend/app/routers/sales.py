@@ -1,3 +1,6 @@
+from datetime import datetime
+from typing import List, Optional
+
 from fastapi import (
     APIRouter, 
     Depends, 
@@ -7,7 +10,7 @@ from fastapi import (
     Path
 )
 
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 from typing import List
 
 from app.database import get_db
@@ -101,6 +104,32 @@ def get_all_sales(
         le=100,
         description="Maximum number of sales to return."
     ), 
+    customer_id: Optional[int] = Query(
+        default=None,
+        gt=0,
+        description="Filter by customer ID."
+    ),
+    user_id: Optional[int] = Query(
+        default=None,
+        gt=0,
+        description="Filter by cashier (user) ID."
+    ),
+    payment_method: Optional[schemas.PaymentMethod] = Query(
+        default=None,
+        description="Filter by payment method."
+    ),
+    payment_status: Optional[schemas.PaymentStatus] = Query(
+        default=None,
+        description="Filter by payment status."
+    ),
+    start_date: Optional[datetime] = Query(
+        default=None,
+        description="Return sales sold on or after this date."
+    ),
+    end_date: Optional[datetime] = Query(
+        default=None,
+        description="Return sales sold on or before this date."
+    ),
     db: Session = Depends(get_db),
     current_user = Depends(get_current_user),
     sort: str = Query(
@@ -115,13 +144,48 @@ def get_all_sales(
 ):
     """
     Retrieve all sales receipts.
+
+    B5: supports optional server-side filters by customer, cashier, payment
+    method, payment status and sale date range. An inverted range is rejected
+    with HTTP 400.
     """
     allowed_sort_fields = {
         "sold_at": models.Sale.sold_at,
         "total_amount": models.Sale.total_amount,
     }
     
-    query = db.query(models.Sale)
+    query = db.query(models.Sale).options(
+        joinedload(models.Sale.customer),
+        joinedload(models.Sale.user),
+    )
+
+    if (
+        start_date is not None
+        and end_date is not None
+        and start_date > end_date
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="start_date must be earlier than or equal to end_date."
+        )
+
+    if customer_id is not None:
+        query = query.filter(models.Sale.customer_id == customer_id)
+
+    if user_id is not None:
+        query = query.filter(models.Sale.user_id == user_id)
+
+    if payment_method is not None:
+        query = query.filter(models.Sale.payment_method == payment_method)
+
+    if payment_status is not None:
+        query = query.filter(models.Sale.payment_status == payment_status)
+
+    if start_date is not None:
+        query = query.filter(models.Sale.sold_at >= start_date)
+
+    if end_date is not None:
+        query = query.filter(models.Sale.sold_at <= end_date)
     
     query = apply_sorting(
         query=query,

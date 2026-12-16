@@ -68,6 +68,16 @@ const SCREEN_ROUTES = [
     path: paths.reportsPerformance,
     spec: '/reports/sales-performance',
   },
+  {
+    screen: 'Batch_Audit',
+    path: paths.reportsBatchAudit,
+    spec: '/reports/batch-audit',
+  },
+  {
+    screen: 'Batch_Audit',
+    path: paths.reportsBatchAuditDetail,
+    spec: '/reports/batch-audit/:id',
+  },
   { screen: 'Users', path: paths.users, spec: '/users' },
   { screen: 'User_Form', path: paths.usersNew, spec: '/users/new' },
   { screen: 'User_Form', path: paths.userEdit, spec: '/users/:id/edit' },
@@ -97,6 +107,13 @@ async function componentOf(path: string) {
 
   if (!route?.lazy) {
     throw new Error(`La ruta ${path} no está registrada como diferida.`)
+  }
+
+  // `RouteObject['lazy']` accepts both a function and an object of per-property
+  // loaders. Every screen in `AppRoutes` uses the function form (asserted
+  // above), so narrow it before calling.
+  if (typeof route.lazy !== 'function') {
+    throw new Error(`La ruta ${path} no declara una función de carga diferida.`)
   }
 
   const loaded = await route.lazy()
@@ -138,7 +155,7 @@ describe('route contract (SPEC §6.16)', () => {
   })
 
   it('no hay rutas de pantalla fuera de la tabla del SPEC', () => {
-    const documented = new Set(SCREEN_ROUTES.map((entry) => entry.path))
+    const documented = new Set<string>(SCREEN_ROUTES.map((entry) => entry.path))
     const undocumented = registered
       .map((entry) => entry.path)
       .filter((path) => path !== '/' && path !== '*' && !documented.has(path))

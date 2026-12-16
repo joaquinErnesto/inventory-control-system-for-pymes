@@ -28,6 +28,7 @@ function product(overrides: Partial<ProductDto> = {}): ProductDto {
     min_stock_threshold: 4,
     is_active: true,
     created_at: '2026-12-01T09:00:00',
+    stock: 42,
     ...overrides,
   }
 }
@@ -158,9 +159,10 @@ describe('ProductsPage', () => {
 
     expect(screen.getByRole('button', { name: 'Producto' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Precio base' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Stock' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Mínimo' })).toBeInTheDocument()
 
-    for (const label of ['Categoría', 'Unidad', 'Stock', 'Estado']) {
+    for (const label of ['Categoría', 'Unidad', 'Estado']) {
       expect(screen.queryByRole('button', { name: label })).not.toBeInTheDocument()
     }
   })
@@ -665,20 +667,35 @@ describe('ProductsPage', () => {
     ).toBeInTheDocument()
   })
 
-  it('FR-PROD-07: la columna Stock muestra — mientras B1 siga abierta', async () => {
+  it('FR-PROD-07: la columna Stock muestra el stock derivado del backend', async () => {
     renderProductsPage()
 
     expect(await screen.findByText('Producto alpha')).toBeInTheDocument()
 
     const table = screen.getByRole('table')
     const headers = within(table).getAllByRole('columnheader')
-    const stockIndex = headers.findIndex(
-      (header) => header.textContent === 'Stock',
+    const stockIndex = headers.findIndex((header) =>
+      header.textContent?.startsWith('Stock'),
     )
     const firstRow = within(table).getAllByRole('row')[1]
     const cells = within(firstRow).getAllByRole('cell')
 
     expect(stockIndex).toBeGreaterThan(-1)
-    expect(cells[stockIndex]).toHaveTextContent('—')
+    expect(cells[stockIndex]).toHaveTextContent('42')
+  })
+
+  it('FR-PROD-07: ordena por stock en el servidor', async () => {
+    const user = userEvent.setup()
+    renderProductsPage()
+
+    expect(await screen.findByText('Producto alpha')).toBeInTheDocument()
+    await waitFor(() => expect(productRequests).toHaveLength(1))
+
+    await user.click(screen.getByRole('button', { name: 'Stock' }))
+    await waitFor(() => expect(productRequests).toHaveLength(2))
+
+    expect(productRequests[1].searchParams.get('sort')).toBe('stock')
+    expect(productRequests[1].searchParams.get('order')).toBe('asc')
+    expect(productRequests[1].searchParams.get('skip')).toBe('0')
   })
 })

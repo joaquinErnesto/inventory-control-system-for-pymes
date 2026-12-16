@@ -15,8 +15,9 @@ import { REPORT_SORT, noopSort, reportPagination } from '../table'
 import { expiringDaysSchema } from '../validators/expiringDaysSchema'
 
 /**
- * `FR-REP-03`: the window is a server parameter (1–365 days). B4 is open, so
- * the report offers no navigation to the batch and no loss action.
+ * `FR-REP-03`: the window is a server parameter (1–365 days). B4 is closed:
+ * each row links to its batch detail and offers a loss action prefilled with
+ * that batch and product.
  */
 export function ExpiringReportPage() {
   const [daysInput, setDaysInput] = useState(String(EXPIRING_DAYS_DEFAULT))
@@ -78,12 +79,6 @@ export function ExpiringReportPage() {
           Aplicar
         </Button>
       </form>
-
-      <p className="text-sm text-muted">
-        Este reporte no incluye el identificador del lote, el proveedor ni los
-        precios (B4), así que no ofrece enlace al lote ni acción para registrar
-        la pérdida desde aquí.
-      </p>
 
       <DataTable
         caption="Reporte de próximos a vencer"

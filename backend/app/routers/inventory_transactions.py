@@ -10,7 +10,7 @@ from fastapi import (
     Query
 )
 
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from app.database import get_db
 from app.models import core as models
@@ -33,7 +33,7 @@ router = APIRouter(
 
 @router.get(
     "/",
-    response_model=responses.PaginatedResponse[List[schemas.InventoryTransactionResponse]],
+    response_model=responses.PaginatedResponse[List[schemas.InventoryTransactionDetailedResponse]],
     summary="List inventory transactions",
     description=(
         "Returns inventory transaction records with optional filtering by "
@@ -123,7 +123,11 @@ def get_inventory_transactions(
         "quantity_changed": models.InventoryTransaction.quantity_changed,
     }
 
-    query = db.query(models.InventoryTransaction)
+    query = db.query(models.InventoryTransaction).options(
+        joinedload(models.InventoryTransaction.product),
+        joinedload(models.InventoryTransaction.batch),
+        joinedload(models.InventoryTransaction.user),
+    )
     
     if (
         start_date is not None
@@ -206,7 +210,7 @@ def get_inventory_transactions(
 
 @router.get(
     "/{transaction_id}",
-    response_model=responses.SuccessResponse[schemas.InventoryTransactionResponse],
+    response_model=responses.SuccessResponse[schemas.InventoryTransactionDetailedResponse],
     summary="Retrieve inventory transaction",
     description=(
         "Returns the details of a specific inventory transaction. "
@@ -235,6 +239,11 @@ def get_inventory_transaction(
 
     transaction = (
         db.query(models.InventoryTransaction)
+        .options(
+            joinedload(models.InventoryTransaction.product),
+            joinedload(models.InventoryTransaction.batch),
+            joinedload(models.InventoryTransaction.user),
+        )
         .filter(models.InventoryTransaction.id == transaction_id)
         .first()
     )
@@ -331,7 +340,7 @@ def get_transaction_summary(
 
 @router.get(
     "/today/activity",
-    response_model=responses.PaginatedResponse[List[schemas.InventoryTransactionResponse]],
+    response_model=responses.PaginatedResponse[List[schemas.InventoryTransactionDetailedResponse]],
     summary="Retrieve today's inventory activity",
     description=(
         "Returns inventory transactions performed during the current day. "
@@ -376,7 +385,11 @@ def get_today_activity(
     start_of_day = datetime.combine(today, time.min)
     end_of_day = datetime.combine(today, time.max)
 
-    query = db.query(models.InventoryTransaction).filter(
+    query = db.query(models.InventoryTransaction).options(
+        joinedload(models.InventoryTransaction.product),
+        joinedload(models.InventoryTransaction.batch),
+        joinedload(models.InventoryTransaction.user),
+    ).filter(
         models.InventoryTransaction.performed_at >= start_of_day,
         models.InventoryTransaction.performed_at <= end_of_day
     )

@@ -1,7 +1,7 @@
 import type {
   DataTablePagination,
   DataTableSort,
-} from '../../../shared/components/data-table/DataTable'
+} from '../../shared/components/data-table/DataTable'
 
 /**
  * Report endpoints are unpaginated on purpose: they return the complete

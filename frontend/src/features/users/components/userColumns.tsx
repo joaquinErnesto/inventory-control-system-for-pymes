@@ -8,17 +8,21 @@ import type { UserRow } from '../types'
  * `FR-USR-01`: only `username` and `created_at` are sortable, matching
  * `GET /users`. There is no "Sesión" column (P1).
  *
+ * `FR-USR-04`: sorting is disabled while a search is active because
+ * `GET /users/search/` only accepts `q`, `skip` and `limit`.
+ *
  * `FR-USR-03`: the password action lives in the row so the admin can change
  * another user's password without leaving the list.
  */
 export function buildUserColumns(
   onChangePassword: (row: UserRow) => void,
+  isSearching: boolean,
 ): readonly DataTableColumn<UserRow>[] {
   return [
     {
       id: 'username',
       header: 'Usuario',
-      sortable: true,
+      sortable: !isSearching,
       cell: (row) => <span className="font-mono">{row.username}</span>,
     },
     {
@@ -29,7 +33,7 @@ export function buildUserColumns(
     {
       id: 'created_at',
       header: 'Creado',
-      sortable: true,
+      sortable: !isSearching,
       cell: (row) => row.createdAt,
     },
     {

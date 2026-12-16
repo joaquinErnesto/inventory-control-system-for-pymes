@@ -6,6 +6,7 @@ import { setupServer } from 'msw/node'
 import { MemoryRouter } from 'react-router'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { formatDate } from '../../../shared/lib/dates'
+import { moneyText } from '../../../test/queries'
 import type { ExpiringBatchDto } from '../types'
 import { ExpiringReportPage } from './ExpiringReportPage'
 
@@ -15,9 +16,14 @@ let expiringRequests: URL[] = []
 
 function batch(overrides: Partial<ExpiringBatchDto> = {}): ExpiringBatchDto {
   return {
+    batch_id: 31,
+    product_id: 11,
     product_name: 'Leche entera 1L',
     batch_number: 'B-LEC-001',
+    supplier: 'Distribuidora Oriente',
     current_quantity: 4,
+    cost_price: '180.00',
+    selling_price: '250.00',
     expiration_date: '2026-12-14',
     days_remaining: 3,
     ...overrides,
@@ -121,19 +127,58 @@ describe('ExpiringReportPage', () => {
     expect(expiringRequests).toHaveLength(1)
   })
 
-  it('FR-REP-03: no ofrece navegación ni acción de pérdida (B4)', async () => {
+  it('FR-REP-03: muestra proveedor, precios y enlaces al lote y a registrar pérdida', async () => {
     renderReport()
 
     const table = currentTable()
 
     await within(table).findByText('B-LEC-001')
 
-    expect(within(table).queryByRole('button')).not.toBeInTheDocument()
-    expect(within(table).queryByRole('link')).not.toBeInTheDocument()
-
     expect(
-      screen.getByText(/no incluye el identificador del lote/),
+      within(table).getByText('Distribuidora Oriente'),
     ).toBeInTheDocument()
+    expect(
+      within(table).getByText(moneyText('180.00')),
+    ).toBeInTheDocument()
+    expect(
+      within(table).getByText(moneyText('250.00')),
+    ).toBeInTheDocument()
+
+    const batchLink = within(table).getByRole('link', {
+      name: 'Ver lote B-LEC-001',
+    })
+    const lossLink = within(table).getByRole('link', {
+      name: 'Registrar pérdida del lote B-LEC-001',
+    })
+
+    expect(batchLink).toHaveAttribute('href', '/inventory/batches/31')
+    expect(lossLink).toHaveAttribute(
+      'href',
+      '/losses/new?batch_id=31&product_id=11&product_name=Leche+entera+1L',
+    )
+    expect(
+      screen.queryByText(/no incluye el identificador del lote/),
+    ).not.toBeInTheDocument()
+  })
+
+  it('FR-REP-03: muestra — cuando falta el proveedor', async () => {
+    server.use(
+      mswHttp.get(`${API}/reports/expiring-soon`, ({ request }) => {
+        expiringRequests.push(new URL(request.url))
+
+        return HttpResponse.json({
+          success: true,
+          data: [batch({ supplier: null })],
+        })
+      }),
+    )
+
+    renderReport()
+
+    const table = currentTable()
+
+    await within(table).findByText('B-LEC-001')
+    expect(within(table).getByText('—')).toBeInTheDocument()
   })
 
   it('FR-REP-03: muestra el vacío real del plazo elegido', async () => {

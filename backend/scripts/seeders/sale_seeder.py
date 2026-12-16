@@ -2,7 +2,7 @@ from decimal import Decimal
 
 from sqlalchemy.orm import Session
 
-from app.models.core import Customer, Product, User
+from app.models.core import Customer, Product, Sale, User
 from app.schemas.core import (
     PaymentMethod,
     PaymentStatus,
@@ -44,7 +44,11 @@ def seed_sales(db: Session) -> None:
     """
 
     print_section("Sales")
-    
+
+    if db.query(Sale).first() is not None:
+        print_exists("Sales already exist; sample sales were not created.")
+        return
+
     # Get Admin and Employee whom will execute the sale
     admin = get_one(
         db,

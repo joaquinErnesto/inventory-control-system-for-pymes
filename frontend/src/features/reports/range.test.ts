@@ -12,6 +12,19 @@ describe('defaultPerformanceRange', () => {
       end_date: '2026-12-11T23:59:59',
     })
   })
+
+  it('D-06: usa días naturales locales inclusivos sin conversión a UTC', () => {
+    const range = defaultPerformanceRange(new Date(2026, 11, 15, 23, 30))
+
+    expect(range.startInput).toBe('2026-11-16')
+    expect(range.endInput).toBe('2026-12-15')
+    expect(range.params).toEqual({
+      start_date: '2026-11-16T00:00:00',
+      end_date: '2026-12-15T23:59:59',
+    })
+    expect(range.params.start_date).not.toMatch(/Z|[+-]\d{2}:\d{2}$/)
+    expect(range.params.end_date).not.toMatch(/Z|[+-]\d{2}:\d{2}$/)
+  })
 })
 
 describe('performanceParams', () => {

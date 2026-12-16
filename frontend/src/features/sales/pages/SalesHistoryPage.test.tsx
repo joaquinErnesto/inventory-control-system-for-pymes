@@ -1,5 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http as mswHttp, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
@@ -7,9 +13,9 @@ import { MemoryRouter } from 'react-router'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { AuthContext } from '../../../shared/auth/authContext'
 import type { UserRole } from '../../../shared/auth/types'
-import { formatMoney } from '../../../shared/lib/money'
-import type { PaginationMeta } from '../../../shared/types/api'
 import { authContextValue } from '../../../test/auth'
+import { moneyText } from '../../../test/queries'
+import type { PaginationMeta } from '../../../shared/types/api'
 import type { SaleListDto } from '../types'
 import { SalesHistoryPage } from './SalesHistoryPage'
 
@@ -23,7 +29,9 @@ function sale(overrides: Partial<SaleListDto> = {}): SaleListDto {
   return {
     id: 45,
     customer_id: 7,
+    customer_name: 'Cliente Mostrador',
     user_id: 1,
+    employee_username: 'admin_test',
     payment_method: 'Cash',
     payment_status: 'Paid',
     total_amount: '500.00',
@@ -184,7 +192,7 @@ describe('SalesHistoryPage', () => {
     expect(saleRequests[1].searchParams.get('skip')).toBe('0')
   })
 
-  it('FR-SALES-08: resuelve cliente y cajero con los catálogos', async () => {
+  it('FR-SALES-08: muestra cliente y cajero unidos y mantiene el catálogo de filtro', async () => {
     renderHistoryPage('admin')
 
     const table = currentTable()
@@ -193,40 +201,99 @@ describe('SalesHistoryPage', () => {
     expect(within(table).getByText('admin_test')).toBeInTheDocument()
     expect(within(table).getByText('Efectivo')).toBeInTheDocument()
     expect(within(table).getByText('Pagado')).toBeInTheDocument()
-    expect(within(table).getByText(formatMoney('500.00'))).toBeInTheDocument()
+    expect(within(table).getByText(moneyText('500.00'))).toBeInTheDocument()
 
     await waitFor(() => expect(customerRequests).toBe(1))
-    await waitFor(() => expect(userRequests).toBe(1))
+    expect(userRequests).toBe(0)
   })
 
-  it('FR-SALES-08: el empleado no carga usuarios y ve el ID del cajero', async () => {
+  it('FR-SALES-08: el empleado ve los nombres unidos sin cargar usuarios', async () => {
     renderHistoryPage('employee')
 
     const table = currentTable()
 
     expect(await within(table).findByText('Cliente Mostrador')).toBeInTheDocument()
-    expect(within(table).getByText('#1')).toBeInTheDocument()
+    expect(within(table).getByText('admin_test')).toBeInTheDocument()
     expect(customerRequests).toBe(1)
     expect(userRequests).toBe(0)
   })
 
-  it('FR-SALES-08: los filtros sin soporte están deshabilitados y lo explican (B5)', async () => {
+  it('FR-SALES-08: envía los filtros B5 al servidor y reinicia la página', async () => {
+    const user = userEvent.setup()
+
     renderHistoryPage()
 
     await within(currentTable()).findByText('#45')
 
-    expect(screen.getByLabelText('Desde')).toBeDisabled()
-    expect(screen.getByLabelText('Hasta')).toBeDisabled()
-    expect(screen.getByLabelText('Cliente')).toBeDisabled()
-    expect(screen.getByLabelText('Método de pago')).toBeDisabled()
-    expect(screen.getByLabelText('Estado del pago')).toBeDisabled()
+    await user.selectOptions(
+      screen.getByLabelText('Cliente'),
+      await screen.findByRole('option', { name: 'Cliente Mostrador' }),
+    )
+    await user.selectOptions(screen.getByLabelText('Método de pago'), 'Card')
+    await user.selectOptions(screen.getByLabelText('Estado del pago'), 'Pending')
+
+    fireEvent.change(screen.getByLabelText('Desde'), {
+      target: { value: '2026-11-01' },
+    })
+    fireEvent.change(screen.getByLabelText('Hasta'), {
+      target: { value: '2026-11-30' },
+    })
+
+    await waitFor(() => {
+      const params = saleRequests.at(-1)?.searchParams
+
+      expect(params?.get('customer_id')).toBe('7')
+      expect(params?.get('payment_method')).toBe('Card')
+      expect(params?.get('payment_status')).toBe('Pending')
+      expect(params?.get('start_date')).toBe('2026-11-01T00:00:00')
+      expect(params?.get('end_date')).toBe('2026-11-30T23:59:59')
+      expect(params?.get('skip')).toBe('0')
+    })
+
+    await user.click(
+      screen.getByRole('button', { name: 'Limpiar filtros' }),
+    )
+
+    await waitFor(() => {
+      const params = saleRequests.at(-1)?.searchParams
+
+      expect(params?.get('customer_id')).toBeNull()
+      expect(params?.get('payment_method')).toBeNull()
+      expect(params?.get('payment_status')).toBeNull()
+      expect(params?.get('start_date')).toBeNull()
+      expect(params?.get('end_date')).toBeNull()
+    })
+  })
+
+  it('FR-SALES-08: muestra un vacío filtrado honesto (B5)', async () => {
+    server.use(
+      mswHttp.get(`${API}/sales/`, ({ request }) => {
+        saleRequests.push(new URL(request.url))
+
+        return HttpResponse.json({
+          success: true,
+          data: [],
+          pagination: pagination(1, 20, 0),
+        })
+      }),
+    )
+
+    const user = userEvent.setup()
+
+    renderHistoryPage()
+
+    await screen.findByText('No hay ventas registradas.')
+
+    await user.selectOptions(screen.getByLabelText('Método de pago'), 'Card')
 
     expect(
-      screen.getByText(/Disponibles cuando la API de ventas acepte filtros/),
+      await screen.findByText('No hay ventas con estos filtros.'),
     ).toBeInTheDocument()
-
-    // No filter parameter is ever sent because no control can change it.
-    expect(saleRequests).toHaveLength(1)
+    expect(
+      screen.getByText(
+        'Ajusta el rango de fechas, el cliente o el pago, o limpia los filtros para ver todas las ventas.',
+      ),
+    ).toBeInTheDocument()
   })
 
   it('FR-SALES-08: el folio enlaza al recibo de la venta', async () => {

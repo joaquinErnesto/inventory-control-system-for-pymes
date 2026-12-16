@@ -8,17 +8,10 @@ import { mapPage, type PageModel } from '../../shared/lib/pagination'
 import type { ApiListResponse, ApiSuccessResponse } from '../../shared/types/api'
 import type {
   InventoryTransactionDto,
-  MovementCatalogNames,
   MovementRow,
   MovementSummary,
   TransactionSummaryDto,
 } from './types'
-
-const EMPTY_CATALOG_NAMES: MovementCatalogNames = {
-  productNames: new Map(),
-  batchNumbers: new Map(),
-  userNames: new Map(),
-}
 
 export function transactionTypeLabel(value: string): string {
   return Object.hasOwn(TRANSACTION_TYPE_LABELS, value)
@@ -27,13 +20,12 @@ export function transactionTypeLabel(value: string): string {
 }
 
 /**
- * FR-MOV-03: B3 names are resolved by the caller with the product, batch and
- * user catalogs. Anything the catalog does not contain renders as `—`; no
- * placeholder text is invented.
+ * FR-MOV-03: the backend joins the product, batch and user display names (B3).
+ * A missing name becomes `null` and the column renders `—`; no placeholder
+ * text is invented.
  */
 export function mapMovements(
   response: ApiListResponse<InventoryTransactionDto>,
-  names: MovementCatalogNames = EMPTY_CATALOG_NAMES,
 ): PageModel<MovementRow> {
   return mapPage(response, (movement) => ({
     id: movement.id,
@@ -42,9 +34,9 @@ export function mapMovements(
     typeLabel: transactionTypeLabel(movement.transaction_type),
     quantity: movement.quantity_changed,
     quantityLabel: formatSignedCount(movement.quantity_changed),
-    productName: names.productNames.get(movement.product_id) ?? null,
-    batchLabel: names.batchNumbers.get(movement.batch_id) ?? null,
-    userName: names.userNames.get(movement.user_id) ?? null,
+    productName: movement.product_name?.trim() || null,
+    batchLabel: movement.batch_number?.trim() || null,
+    userName: movement.username?.trim() || null,
     notes: movement.notes?.trim() || null,
   }))
 }

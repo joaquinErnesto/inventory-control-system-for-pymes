@@ -2,10 +2,11 @@ import type {
   PaymentMethodValue,
   PaymentStatusValue,
 } from '../../shared/constants/enums'
+import type { BatchAuditBalanceRow } from '../../shared/lib/batchAudit'
 
 /**
  * `FR-REP-02`: `GET /reports/low-stock` returns one row per active product at
- * or below its minimum. It carries no category or last-entry field (B7).
+ * or below its minimum, with its category and most recent batch entry.
  */
 export type LowStockItemDto = {
   product_id: number
@@ -13,6 +14,8 @@ export type LowStockItemDto = {
   current_stock: number
   min_threshold: number
   status: 'REORDER_NOW' | 'AT_THRESHOLD'
+  category_name: string
+  last_entry_at: string | null
 }
 
 export type LowStockStatus = 'reorder' | 'at_threshold'
@@ -25,26 +28,39 @@ export type LowStockRow = {
   shortage: string
   status: LowStockStatus
   statusLabel: string
+  categoryName: string
+  lastEntryLabel: string
 }
 
 /**
- * `FR-REP-03` + B4: the expiring report has no `batch_id`, supplier or prices,
- * so there is no navigation and no loss action from these rows.
+ * `FR-REP-03` + B4 / D-03: the backend returns the batch and product IDs,
+ * supplier and prices, so each row can link to the batch and offer a loss
+ * action. Missing supplier/batch still render `—`.
  */
 export type ExpiringBatchDto = {
+  batch_id: number
+  product_id: number
   product_name: string
   batch_number: string | null
+  supplier: string | null
   current_quantity: number
+  cost_price: string
+  selling_price: string
   expiration_date: string
   days_remaining: number
 }
 
 export type ExpiringRow = {
   id: string
+  batchId: number
+  productId: number
   productName: string
   batchLabel: string
+  supplierName: string | null
   quantity: number
   quantityLabel: string
+  costPriceLabel: string
+  sellingPriceLabel: string
   expiresAt: string
   daysRemaining: number
   daysLabel: string
@@ -104,3 +120,45 @@ export type PerformanceRangeValues = {
   start_date: string
   end_date: string
 }
+
+/**
+ * `FR-REP-07`: the batch audit report needs a batch first. `GET /batches`
+ * returns the ID, label, stock, dates and joined product name (B3) needed by
+ * the selector.
+ */
+export type BatchPickerDto = {
+  id: number
+  batch_number: string | null
+  current_quantity: number
+  expiration_date: string | null
+  received_date: string
+}
+
+export type BatchPickerRow = {
+  id: number
+  batchLabel: string
+  currentQuantity: number
+  expiresAt: string | null
+  receivedAt: string
+}
+
+export type BatchAuditTransactionDto = {
+  performed_at: string
+  type: string
+  quantity_change: number
+  user_id: number
+  sale_id: number | null
+  loss_id: number | null
+  notes: string | null
+}
+
+export type BatchAuditReportDto = {
+  batch_id: number
+  product_name: string
+  batch_number: string | null
+  initial_quantity: number
+  current_quantity: number
+  audit_trail: BatchAuditTransactionDto[]
+}
+
+export type BatchAuditRow = BatchAuditBalanceRow

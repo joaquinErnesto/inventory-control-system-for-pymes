@@ -1,8 +1,8 @@
 import type { TransactionTypeValue } from '../../shared/constants/enums'
 
 /**
- * `GET /inventory-transactions` response. B3: it only carries ids for product,
- * batch and user, so the names are resolved with catalogs in the mapper.
+ * `GET /inventory-transactions` response. B3: the backend joins the product,
+ * batch and user display names; missing values are `null` and render `—`.
  */
 export type InventoryTransactionDto = {
   id: number
@@ -15,6 +15,9 @@ export type InventoryTransactionDto = {
   loss_id: number | null
   notes: string | null
   performed_at: string
+  product_name: string | null
+  batch_number: string | null
+  username: string | null
 }
 
 export type TransactionSummaryDto = {
@@ -26,7 +29,7 @@ export type TransactionSummaryDto = {
 }
 
 /**
- * Minimal shape used from the catalog endpoints when resolving B3 names.
+ * Minimal shape used from the catalog endpoints for the `B5` filter options.
  * Extra fields in the real response are ignored.
  */
 export type ProductCatalogDto = {
@@ -69,12 +72,6 @@ export type MovementFilterValues = {
   userId: string
   startDate: string
   endDate: string
-}
-
-export type MovementCatalogNames = {
-  productNames: ReadonlyMap<number, string>
-  batchNumbers: ReadonlyMap<number, string>
-  userNames: ReadonlyMap<number, string>
 }
 
 /**

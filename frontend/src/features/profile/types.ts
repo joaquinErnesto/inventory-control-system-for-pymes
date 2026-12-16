@@ -17,3 +17,16 @@ export type ProfileModel = {
   role: string
   createdAt: string
 }
+
+/**
+ * `FR-PROF-02` / D-04: `PUT /users/me/password` receives the current and the
+ * new password. The confirmation field stays in the form.
+ */
+export type OwnPasswordPayload = {
+  current_password: string
+  new_password: string
+}
+
+export type OwnPasswordFormValues = OwnPasswordPayload & {
+  confirm: string
+}

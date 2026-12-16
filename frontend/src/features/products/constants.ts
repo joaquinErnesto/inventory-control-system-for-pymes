@@ -9,6 +9,7 @@ export const PRODUCT_SORT_FIELDS = [
   'base_price',
   'created_at',
   'min_stock_threshold',
+  'stock',
 ] as const
 
 export type ProductSortField = (typeof PRODUCT_SORT_FIELDS)[number]

@@ -18,7 +18,8 @@ from app.schemas import responses
 from app.security import (
     get_password_hash,
     get_current_admin,
-    get_current_user
+    get_current_user,
+    verify_password
 )
 
 from app.utils.query_sorting import apply_sorting
@@ -195,50 +196,54 @@ def get_current_authenticated_user(
 
 
 # ==================================================
-# GET USER BY ID
+# CHANGE OWN PASSWORD
 # ==================================================
 
-@router.get(
-    "/{user_id}",
-    summary="Get user by ID",
-    description="Returns the information of a specific user. Only administrators can access this endpoint.",
-    response_model=responses.SuccessResponse[schemas.UserResponse],
+@router.put(
+    "/me/password",
+    summary="Change own password",
+    description="Changes the authenticated user's own password after verifying the current one. Available to every authenticated role; no user identifier is accepted from the client.",
+    response_model=responses.MessageResponse,
+    status_code=status.HTTP_200_OK,
     responses={
-        200: {"description": "User retrieved successfully"},
+        200: {"description": "Password updated successfully"},
+        400: {"description": "Current password is incorrect or the new password matches it"},
         401: {"description": "Authentication required"},
-        403: {"description": "Administrator privileges required"},
-        404: {"description": "User not found"},
+        422: {"description": "Validation error"},
     },
 )
-def get_user(
-    user_id: Annotated[
-        int,
-        Path(
-            gt=0,
-            description="User ID"
-        )
-    ],
+def change_own_password(
+    password_update: schemas.OwnPasswordUpdate,
     db: Session = Depends(get_db),
-    current_user: models.User = Depends(get_current_admin)
+    current_user: models.User = Depends(get_current_user)
 ):
     """
-    Retrieve one user by ID.
+    Change the authenticated user's own password.
     """
 
-    user = (
-        db.query(models.User)
-        .filter(models.User.id == user_id)
-        .first()
-    )
-
-    if user is None:
+    if not verify_password(
+        password_update.current_password,
+        current_user.password_hash
+    ):
         raise HTTPException(
-            status_code=404,
-            detail="User not found."
+            status_code=400,
+            detail="Current password is incorrect."
         )
 
-    return responses.SuccessResponse(
-        data=user
+    if password_update.new_password == password_update.current_password:
+        raise HTTPException(
+            status_code=400,
+            detail="New password must be different from the current password."
+        )
+
+    current_user.password_hash = get_password_hash(
+        password_update.new_password
+    )
+
+    db.commit()
+
+    return responses.MessageResponse(
+        message="Password updated successfully"
     )
 
 
@@ -246,6 +251,11 @@ def get_user(
 # SEARCH USER
 # ==================================================
 
+@router.get(
+    "/search",
+    include_in_schema=False,
+    response_model=responses.PaginatedResponse[List[schemas.UserResponse]],
+)
 @router.get(
     "/search/",
     summary="Search users",
@@ -304,6 +314,54 @@ def search_users(
     return responses.PaginatedResponse(
         data=users,
         pagination=pagination
+    )
+
+
+# ==================================================
+# GET USER BY ID
+# ==================================================
+
+@router.get(
+    "/{user_id}",
+    summary="Get user by ID",
+    description="Returns the information of a specific user. Only administrators can access this endpoint.",
+    response_model=responses.SuccessResponse[schemas.UserResponse],
+    responses={
+        200: {"description": "User retrieved successfully"},
+        401: {"description": "Authentication required"},
+        403: {"description": "Administrator privileges required"},
+        404: {"description": "User not found"},
+    },
+)
+def get_user(
+    user_id: Annotated[
+        int,
+        Path(
+            gt=0,
+            description="User ID"
+        )
+    ],
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_admin)
+):
+    """
+    Retrieve one user by ID.
+    """
+
+    user = (
+        db.query(models.User)
+        .filter(models.User.id == user_id)
+        .first()
+    )
+
+    if user is None:
+        raise HTTPException(
+            status_code=404,
+            detail="User not found."
+        )
+
+    return responses.SuccessResponse(
+        data=user
     )
 
 

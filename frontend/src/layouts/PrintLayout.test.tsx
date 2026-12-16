@@ -100,6 +100,9 @@ describe('PrintLayout', () => {
 
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
     expect(screen.queryByRole('complementary')).not.toBeInTheDocument()
-    expect(screen.queryByRole('banner')).not.toBeInTheDocument()
+    // `FR-SALES-07`: a printed receipt keeps its own document header, which is
+    // exposed as `banner`. The application shell must not add a second one.
+    expect(screen.getAllByRole('banner')).toHaveLength(1)
+    expect(screen.getByRole('banner')).toHaveTextContent('Recibo de venta #42')
   })
 })

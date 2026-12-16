@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { formatDateTime } from '../../shared/lib/dates'
+import { formatMoney } from '../../shared/lib/money'
 import type { ApiListResponse } from '../../shared/types/api'
 import {
   mapCustomerFormToPayload,
@@ -18,6 +20,9 @@ function customer(overrides: Partial<CustomerDto> = {}): CustomerDto {
     email: 'juan.perez@example.com',
     address: 'Baracoa, Guantánamo',
     created_at: '2026-11-18T09:30:00',
+    purchase_count: 4,
+    last_purchase_at: '2026-11-18T09:30:00',
+    total_purchased: '150.50',
     ...overrides,
   }
 }
@@ -47,12 +52,30 @@ describe('customers mappers', () => {
     expect(page.items).toHaveLength(1)
   })
 
-  it('FR-CUST-03: Compras, Última compra y Total usan — mientras B7 siga abierta', () => {
+  it('FR-CUST-03: Compras, Última compra y Total usan los agregados del backend', () => {
     const page = mapCustomers(listResponse([customer()]))
 
-    expect(page.items[0].purchasesLabel).toBe('—')
-    expect(page.items[0].lastPurchaseLabel).toBe('—')
-    expect(page.items[0].totalLabel).toBe('—')
+    expect(page.items[0].purchasesLabel).toBe('4')
+    expect(page.items[0].lastPurchaseLabel).toBe(
+      formatDateTime('2026-11-18T09:30:00'),
+    )
+    expect(page.items[0].totalLabel).toBe(formatMoney('150.50'))
+  })
+
+  it('FR-CUST-03: un cliente sin ventas muestra 0, — y 0,00 CUP', () => {
+    const page = mapCustomers(
+      listResponse([
+        customer({
+          purchase_count: 0,
+          last_purchase_at: null,
+          total_purchased: '0.00',
+        }),
+      ]),
+    )
+
+    expect(page.items[0].purchasesLabel).toBe('0')
+    expect(page.items[0].lastPurchaseLabel).toBe(formatDateTime(null))
+    expect(page.items[0].totalLabel).toBe(formatMoney('0.00'))
   })
 
   it('FR-CUST-01: recorta los textos opcionales', () => {
@@ -97,9 +120,9 @@ describe('customers mappers', () => {
         phone: null,
         email: null,
         address: null,
-        purchasesLabel: '—',
-        lastPurchaseLabel: '—',
-        totalLabel: '—',
+        purchasesLabel: '0',
+        lastPurchaseLabel: '-',
+        totalLabel: '-',
       }),
     ).toEqual({
       name: 'Cliente sin datos',

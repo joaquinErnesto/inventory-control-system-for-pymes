@@ -729,6 +729,301 @@ def test_get_current_user_invalid_token(
     
 
 # ==================================================
+# CHANGE OWN PASSWORD
+# ==================================================
+
+def test_change_own_password_employee_success(
+    client,
+    employee_headers,
+    employee_user,
+    db,
+):
+    """
+    An employee can change their own password
+    by proving the current one.
+    """
+
+    response = client.put(
+        "/api/v1/users/me/password",
+        headers=employee_headers,
+        json={
+            "current_password": "employee123",
+            "new_password": "newemployee456",
+        },
+    )
+
+    assert response.status_code == 200
+
+    body = response.json()
+
+    assert body["success"] is True
+    assert body["message"] == "Password updated successfully"
+    assert "data" not in body
+
+    db.refresh(employee_user)
+
+    assert verify_password(
+        "newemployee456",
+        employee_user.password_hash,
+    )
+    assert not verify_password(
+        "employee123",
+        employee_user.password_hash,
+    )
+
+
+def test_change_own_password_admin_success(
+    client,
+    admin_headers,
+    admin_user,
+    db,
+):
+    """
+    An administrator can also change
+    their own password.
+    """
+
+    response = client.put(
+        "/api/v1/users/me/password",
+        headers=admin_headers,
+        json={
+            "current_password": "admin123",
+            "new_password": "newadmin456",
+        },
+    )
+
+    assert response.status_code == 200
+
+    db.refresh(admin_user)
+
+    assert verify_password(
+        "newadmin456",
+        admin_user.password_hash,
+    )
+
+
+def test_change_own_password_does_not_touch_other_users(
+    client,
+    employee_headers,
+    employee_user,
+    admin_user,
+    db,
+):
+    """
+    The endpoint changes only the
+    authenticated user's password.
+    """
+
+    admin_hash = admin_user.password_hash
+
+    response = client.put(
+        "/api/v1/users/me/password",
+        headers=employee_headers,
+        json={
+            "current_password": "employee123",
+            "new_password": "newemployee456",
+        },
+    )
+
+    assert response.status_code == 200
+
+    db.refresh(admin_user)
+
+    assert admin_user.password_hash == admin_hash
+
+
+def test_change_own_password_wrong_current_password(
+    client,
+    employee_headers,
+    employee_user,
+    db,
+):
+    """
+    A wrong current password is rejected
+    and the stored hash does not change.
+    """
+
+    old_hash = employee_user.password_hash
+
+    response = client.put(
+        "/api/v1/users/me/password",
+        headers=employee_headers,
+        json={
+            "current_password": "wrongpassword",
+            "new_password": "newemployee456",
+        },
+    )
+
+    assert response.status_code == 400
+
+    body = response.json()
+
+    assert body["success"] is False
+    assert body["message"] == "Current password is incorrect."
+
+    db.refresh(employee_user)
+
+    assert employee_user.password_hash == old_hash
+    assert verify_password(
+        "employee123",
+        employee_user.password_hash,
+    )
+
+
+def test_change_own_password_rejects_same_password(
+    client,
+    employee_headers,
+    employee_user,
+    db,
+):
+    """
+    The new password must differ
+    from the current one.
+    """
+
+    old_hash = employee_user.password_hash
+
+    response = client.put(
+        "/api/v1/users/me/password",
+        headers=employee_headers,
+        json={
+            "current_password": "employee123",
+            "new_password": "employee123",
+        },
+    )
+
+    assert response.status_code == 400
+
+    body = response.json()
+
+    assert body["success"] is False
+    assert body["message"] == (
+        "New password must be different from the current password."
+    )
+
+    db.refresh(employee_user)
+
+    assert employee_user.password_hash == old_hash
+
+
+def test_change_own_password_too_short(
+    client,
+    employee_headers,
+    employee_user,
+    db,
+):
+    """
+    The new password must contain
+    at least 8 characters.
+    """
+
+    old_hash = employee_user.password_hash
+
+    response = client.put(
+        "/api/v1/users/me/password",
+        headers=employee_headers,
+        json={
+            "current_password": "employee123",
+            "new_password": "1234567",
+        },
+    )
+
+    assert response.status_code == 422
+
+    db.refresh(employee_user)
+
+    assert employee_user.password_hash == old_hash
+
+
+def test_change_own_password_current_password_empty(
+    client,
+    employee_headers,
+):
+    """
+    The current password cannot be empty.
+    """
+
+    response = client.put(
+        "/api/v1/users/me/password",
+        headers=employee_headers,
+        json={
+            "current_password": "",
+            "new_password": "newemployee456",
+        },
+    )
+
+    assert response.status_code == 422
+
+
+def test_change_own_password_missing_fields(
+    client,
+    employee_headers,
+):
+    """
+    Both password fields are required.
+    """
+
+    response = client.put(
+        "/api/v1/users/me/password",
+        headers=employee_headers,
+        json={
+            "current_password": "employee123",
+        },
+    )
+
+    assert response.status_code == 422
+
+
+def test_change_own_password_requires_authentication(
+    client,
+):
+    """
+    Authentication is required.
+    """
+
+    response = client.put(
+        "/api/v1/users/me/password",
+        json={
+            "current_password": "employee123",
+            "new_password": "newemployee456",
+        },
+    )
+
+    assert response.status_code == 401
+
+    body = response.json()
+
+    assert body["success"] is False
+    assert body["message"] == "Not authenticated"
+
+
+def test_change_own_password_invalid_token(
+    client,
+):
+    """
+    Invalid JWT tokens should be rejected.
+    """
+
+    response = client.put(
+        "/api/v1/users/me/password",
+        headers={
+            "Authorization": "Bearer invalid_token"
+        },
+        json={
+            "current_password": "employee123",
+            "new_password": "newemployee456",
+        },
+    )
+
+    assert response.status_code == 401
+
+    body = response.json()
+
+    assert body["success"] is False
+    assert body["message"] == "Could not validate credentials."
+
+
+# ==================================================
 # GET USER BY ID
 # ==================================================
 
@@ -1062,6 +1357,31 @@ def test_search_users_query_too_long(
     )
 
     assert response.status_code == 422
+
+
+def test_search_users_without_trailing_slash(
+    client,
+    admin_headers,
+    user_factory,
+):
+    """
+    B6 regression: `/users/search` must be
+    matched by the search route and not
+    captured by `/{user_id}`.
+    """
+
+    user_factory(username="johnsmith")
+
+    response = client.get(
+        "/api/v1/users/search?q=johnsmith",
+        headers=admin_headers,
+    )
+
+    assert response.status_code == 200
+
+    body = response.json()
+
+    assert body["data"][0]["username"] == "johnsmith"
 
 
 # ==================================================

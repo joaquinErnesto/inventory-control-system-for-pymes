@@ -10,6 +10,16 @@ This script populates the development database with sample data.
 It is safe to execute multiple times because each seeder is responsible for preventing duplicate records.
 """
 
+import sys
+from pathlib import Path
+
+BACKEND_DIR = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(BACKEND_DIR))
+
+for stream in (sys.stdout, sys.stderr):
+    if hasattr(stream, "reconfigure"):
+        stream.reconfigure(encoding="utf-8", errors="replace")
+
 from app.database import SessionLocal
 
 from scripts.seeders.user_seeder import seed_users
@@ -20,6 +30,7 @@ from scripts.seeders.product_seeder import seed_products
 from scripts.seeders.inventory_batch_seeder import seed_inventory_batches
 from scripts.seeders.sale_seeder import seed_sales
 from scripts.seeders.loss_log_seeder import seed_loss_logs
+
 
 def seed_database() -> None:
     db = SessionLocal()

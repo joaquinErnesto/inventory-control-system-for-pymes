@@ -1,5 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http as mswHttp, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
@@ -10,7 +16,6 @@ import type { UserRole } from '../../../shared/auth/types'
 import type { PaginationMeta } from '../../../shared/types/api'
 import { authContextValue } from '../../../test/auth'
 import type {
-  LossBatchCatalogDto,
   LossCatalogItemDto,
   LossLogDto,
   LossUserCatalogDto,
@@ -31,6 +36,9 @@ function loss(overrides: Partial<LossLogDto> = {}): LossLogDto {
     reason: 'Expired',
     notes: 'Vencido en estante',
     logged_at: '2026-12-11T09:30:00',
+    product_name: 'Leche entera 1L',
+    batch_number: 'B-LEC-001',
+    username: 'admin_test',
     ...overrides,
   }
 }
@@ -85,6 +93,9 @@ function lossesResolver({ request }: { request: Request }) {
         user_id: 2,
         quantity_lost: 1,
         reason: 'Theft',
+        product_name: 'Pan de molde',
+        batch_number: null,
+        username: null,
       }),
     ],
     pagination: pagination(page, limit),
@@ -96,20 +107,12 @@ const products: LossCatalogItemDto[] = [
   { id: 12, name: 'Pan de molde' },
 ]
 
-const batches: LossBatchCatalogDto[] = [
-  { id: 31, product_id: 11, batch_number: 'B-LEC-001' },
-  { id: 32, product_id: 12, batch_number: null },
-]
-
 const users: LossUserCatalogDto[] = [{ id: 1, username: 'admin_test' }]
 
 const server = setupServer(
   mswHttp.get(`${API}/losses/`, lossesResolver),
   mswHttp.get(`${API}/products/`, () =>
     HttpResponse.json(catalogResponse(products)),
-  ),
-  mswHttp.get(`${API}/batches/`, () =>
-    HttpResponse.json(catalogResponse(batches)),
   ),
   mswHttp.get(`${API}/users/`, () => {
     userCatalogRequests += 1
@@ -219,7 +222,7 @@ describe('LossesPage', () => {
     expect(lossRequests[1].searchParams.get('skip')).toBe('0')
   })
 
-  it('FR-LOSS-06: resuelve producto, lote y usuario con los catálogos', async () => {
+  it('FR-LOSS-06: usa producto, lote y usuario unidos por el backend', async () => {
     renderLossesPage('admin')
 
     const table = currentTable()
@@ -231,15 +234,16 @@ describe('LossesPage', () => {
     expect(within(table).getByText('Robo')).toBeInTheDocument()
     expect(within(table).getByText('admin_test')).toBeInTheDocument()
 
+    // The user catalog still feeds the admin B5 filter options.
     await waitFor(() => expect(userCatalogRequests).toBe(1))
   })
 
-  it('FR-LOSS-06: muestra — cuando el catálogo no conoce el nombre', async () => {
+  it('FR-LOSS-06: muestra — cuando el backend no trae el nombre', async () => {
     renderLossesPage('admin')
 
     const table = currentTable()
 
-    // Batch 32 has no batch number and user 2 is not in the catalog.
+    // Second loss has no batch number or user name in the DTO.
     expect(await within(table).findByText('Pan de molde')).toBeInTheDocument()
     expect(within(table).getAllByText('—').length).toBeGreaterThanOrEqual(1)
   })
@@ -256,22 +260,97 @@ describe('LossesPage', () => {
     expect(userCatalogRequests).toBe(0)
   })
 
-  it('FR-LOSS-06: los filtros sin soporte están deshabilitados y lo explican (B5)', async () => {
-    renderLossesPage()
+  it('FR-LOSS-06: envía los filtros B5 al servidor y reinicia la página', async () => {
+    const user = userEvent.setup()
+
+    renderLossesPage('admin')
 
     await within(currentTable()).findByText('B-LEC-001')
 
-    expect(screen.getByLabelText('Desde')).toBeDisabled()
-    expect(screen.getByLabelText('Hasta')).toBeDisabled()
-    expect(screen.getByLabelText('Producto')).toBeDisabled()
-    expect(screen.getByLabelText('Motivo')).toBeDisabled()
-    expect(screen.getByLabelText('Registrado por')).toBeDisabled()
+    await user.selectOptions(
+      screen.getByLabelText('Producto'),
+      await screen.findByRole('option', { name: 'Leche entera 1L' }),
+    )
+    await user.selectOptions(
+      screen.getByLabelText('Motivo'),
+      'Expired',
+    )
+    await user.selectOptions(
+      screen.getByLabelText('Registrado por'),
+      await screen.findByRole('option', { name: 'admin_test' }),
+    )
+
+    fireEvent.change(screen.getByLabelText('Desde'), {
+      target: { value: '2026-11-01' },
+    })
+    fireEvent.change(screen.getByLabelText('Hasta'), {
+      target: { value: '2026-11-30' },
+    })
+
+    await waitFor(() => {
+      const params = lossRequests.at(-1)?.searchParams
+
+      expect(params?.get('product_id')).toBe('11')
+      expect(params?.get('reason')).toBe('Expired')
+      expect(params?.get('user_id')).toBe('1')
+      expect(params?.get('start_date')).toBe('2026-11-01T00:00:00')
+      expect(params?.get('end_date')).toBe('2026-11-30T23:59:59')
+      expect(params?.get('skip')).toBe('0')
+    })
+
+    await user.click(
+      screen.getByRole('button', { name: 'Limpiar filtros' }),
+    )
+
+    await waitFor(() => {
+      const params = lossRequests.at(-1)?.searchParams
+
+      expect(params?.get('product_id')).toBeNull()
+      expect(params?.get('reason')).toBeNull()
+      expect(params?.get('user_id')).toBeNull()
+      expect(params?.get('start_date')).toBeNull()
+      expect(params?.get('end_date')).toBeNull()
+    })
+  })
+
+  it('FR-LOSS-06: el empleado no ve el filtro de usuario (B5)', async () => {
+    renderLossesPage('employee')
+
+    await within(currentTable()).findByText('B-LEC-001')
+
+    expect(screen.queryByLabelText('Registrado por')).not.toBeInTheDocument()
+    expect(lossRequests.at(-1)?.searchParams.get('user_id')).toBeNull()
+  })
+
+  it('FR-LOSS-06: muestra un vacío filtrado honesto (B5)', async () => {
+    server.use(
+      mswHttp.get(`${API}/losses/`, ({ request }) => {
+        lossRequests.push(new URL(request.url))
+
+        return HttpResponse.json({
+          success: true,
+          data: [],
+          pagination: pagination(1, 20, 0),
+        })
+      }),
+    )
+
+    const user = userEvent.setup()
+
+    renderLossesPage('admin')
+
+    await screen.findByText('No hay pérdidas registradas.')
+
+    await user.selectOptions(screen.getByLabelText('Motivo'), 'Damaged')
 
     expect(
-      screen.getByText(/Los filtros de pérdidas estarán disponibles/),
+      await screen.findByText('No hay pérdidas con estos filtros.'),
     ).toBeInTheDocument()
-
-    expect(lossRequests).toHaveLength(1)
+    expect(
+      screen.getByText(
+        'Ajusta el rango de fechas, el producto o el motivo, o limpia los filtros para ver todas las pérdidas permitidas.',
+      ),
+    ).toBeInTheDocument()
   })
 
   it('FR-LOSS-05: resume la página con unidades y motivos', async () => {

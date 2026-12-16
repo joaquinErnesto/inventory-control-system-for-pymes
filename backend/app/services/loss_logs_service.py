@@ -1,6 +1,6 @@
 from fastapi import HTTPException
 
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from app.models import core as models
 from app.schemas import core as schemas
@@ -80,6 +80,18 @@ def register_loss(
 
     db.commit()
     db.refresh(new_loss)
+
+    # B3: return the loss with the joined display names the response exposes.
+    loss_id = new_loss.id
+    saved_loss = (
+        db.query(models.LossLog)
+        .options(
+            joinedload(models.LossLog.batch).joinedload(models.InventoryBatch.product),
+            joinedload(models.LossLog.user),
+        )
+        .filter(models.LossLog.id == loss_id)
+        .one()
+    )
     
     logger.info(
         f"Loss registered | "
@@ -90,4 +102,4 @@ def register_loss(
         f"User ID={current_user.id}"
     )
     
-    return new_loss
+    return saved_loss

@@ -8,6 +8,17 @@ export const EXPIRING_DAYS_MAX = 365
 export const EXPIRING_DAYS_DEFAULT = 30
 
 /**
+ * `FR-REP-07`: the batch selector uses the same 20-row server page as the
+ * inventory list.
+ */
+export const AUDIT_PICKER_PAGE_SIZE = 20
+
+export const AUDIT_PICKER_SORT = {
+  field: 'received_date',
+  order: 'desc',
+} as const
+
+/**
  * `FR-REP-04`: the sales performance report requires a date range. The default
  * period is the last 30 days, both bounds included.
  */

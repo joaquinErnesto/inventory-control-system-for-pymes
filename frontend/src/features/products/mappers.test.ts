@@ -24,6 +24,7 @@ const product: ProductDto = {
   min_stock_threshold: 4,
   is_active: true,
   created_at: '2026-12-01T09:00:00',
+  stock: 42,
 }
 
 function listResponse(data: ProductDto[]): ApiListResponse<ProductDto> {
@@ -45,8 +46,11 @@ function movement(overrides: Partial<ProductMovementDto> = {}): ProductMovementD
   return {
     id: 1,
     product_id: 11,
+    product_name: 'Producto alpha',
     batch_id: 5,
+    batch_number: 'B-PRO-001',
     user_id: 2,
+    username: 'vendedor',
     quantity_changed: 5,
     transaction_type: 'IN',
     sale_id: null,
@@ -98,8 +102,16 @@ describe('products mappers', () => {
     expect(page.items[0].price).toMatch(/45,90/)
   })
 
-  it('FR-PROD-07: la columna Stock usa — y no inventa existencias', () => {
+  it('FR-PROD-07: la columna Stock usa el stock derivado del backend', () => {
     const page = mapProducts(listResponse([product]))
+
+    expect(page.items[0].stock).toBe('42')
+  })
+
+  it('FR-PROD-07: un stock inválido cae a — y no inventa existencias', () => {
+    const page = mapProducts(
+      listResponse([{ ...product, stock: Number.NaN }]),
+    )
 
     expect(page.items[0].stock).toBe('—')
   })
@@ -170,7 +182,7 @@ describe('products mappers', () => {
     })
   })
 
-  it('FR-PROD-08: mapea movimientos y usa — para lote y usuario (B3)', () => {
+  it('FR-PROD-08: mapea movimientos con lote y usuario unidos por el backend', () => {
     const page = mapProductMovements(
       movementListResponse([
         movement(),
@@ -188,8 +200,8 @@ describe('products mappers', () => {
       id: 1,
       typeLabel: 'Entrada',
       quantity: 5,
-      batchLabel: '—',
-      userLabel: '—',
+      batchLabel: 'B-PRO-001',
+      userLabel: 'vendedor',
       notes: 'Recepción',
     })
     expect(page.items[0].performedAt).toContain('2026')
@@ -199,5 +211,16 @@ describe('products mappers', () => {
       notes: null,
     })
     expect(page.items[2].typeLabel).toBe('—')
+  })
+
+  it('FR-PROD-08: usa — cuando el DTO no trae lote ni usuario', () => {
+    const page = mapProductMovements(
+      movementListResponse([
+        movement({ batch_number: null, username: null }),
+      ]),
+    )
+
+    expect(page.items[0].batchLabel).toBe('—')
+    expect(page.items[0].userLabel).toBe('—')
   })
 })

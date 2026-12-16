@@ -116,6 +116,25 @@ describe('http 401 handling', () => {
     expect(onExpired).toHaveBeenCalledTimes(1)
   })
 
+  it('FR-AUTH-04: un 401 sin token adjunto no expira la sesión', async () => {
+    const onExpired = spyOnExpiredEvent()
+
+    server.use(
+      mswHttp.get(`${API}/products`, () =>
+        HttpResponse.json(
+          { success: false, message: 'Authentication required.' },
+          { status: 401 },
+        ),
+      ),
+    )
+
+    // A deliberate sign-out clears the token before the queries are torn down;
+    // their late 401s must not be reported as an expired session.
+    await expect(http.get('/products')).rejects.toThrow()
+
+    expect(onExpired).not.toHaveBeenCalled()
+  })
+
   it('FR-AUTH-04: el 401 de /token no se trata como sesión expirada', async () => {
     setToken('current-token')
     const onExpired = spyOnExpiredEvent()

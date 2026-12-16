@@ -12,6 +12,7 @@ function category(overrides: Partial<CategoryDto> = {}): CategoryDto {
     id: 3,
     name: 'Despensa',
     description: 'Arroz, aceite y conservas.',
+    product_count: 12,
     ...overrides,
   }
 }
@@ -41,10 +42,10 @@ describe('categories mappers', () => {
     expect(page.items).toHaveLength(1)
   })
 
-  it('FR-CAT-03: la columna Productos usa — mientras B7 siga abierta', () => {
+  it('FR-CAT-03: la columna Productos usa el product_count del backend', () => {
     const page = mapCategories(listResponse([category()]))
 
-    expect(page.items[0].productsLabel).toBe('—')
+    expect(page.items[0].productsLabel).toBe('12')
   })
 
   it('FR-CAT-01: mapea la categoría al formulario y de vuelta al payload', () => {

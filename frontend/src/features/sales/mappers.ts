@@ -14,7 +14,6 @@ import { CASH_CONSUMER_LABEL } from './constants'
 import type {
   PosProductDto,
   PosProductOption,
-  SaleCatalogNames,
   SaleHistoryRow,
   SaleListDto,
   SaleReceiptDto,
@@ -70,13 +69,11 @@ export function paymentStatusLabel(value: string): string {
 }
 
 /**
- * `FR-SALES-08`: B3 is still open on `GET /sales`, so the customer and the
- * cashier are resolved with the catalogs. When a name is not available the ID
- * is shown; no name is ever invented.
+ * `FR-SALES-08` + B3: customer and cashier names arrive joined from the
+ * backend. Missing names render as an em dash; no text is invented.
  */
 export function mapSaleHistory(
   response: ApiListResponse<SaleListDto>,
-  names: SaleCatalogNames,
 ): PageModel<SaleHistoryRow> {
   return mapPage(response, (sale) => ({
     id: sale.id,
@@ -85,9 +82,8 @@ export function mapSaleHistory(
     customer:
       sale.customer_id === null
         ? CASH_CONSUMER_LABEL
-        : (names.customerNames.get(sale.customer_id) ??
-          `#${sale.customer_id}`),
-    cashier: names.userNames.get(sale.user_id) ?? `#${sale.user_id}`,
+        : sale.customer_name?.trim() || '—',
+    cashier: sale.employee_username?.trim() || '—',
     paymentMethod: paymentMethodLabel(sale.payment_method),
     paymentStatus: paymentStatusLabel(sale.payment_status),
     total: formatMoney(sale.total_amount),

@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useState } from 'react'
 import { useForm, type Path } from 'react-hook-form'
-import { Link, useNavigate } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { normalizeApiError } from '../../../shared/api/errors'
 import { Alert } from '../../../shared/components/feedback/Alert'
 import { SelectField } from '../../../shared/components/form/SelectField'
@@ -41,6 +41,41 @@ const FIELD_ORDER: readonly Path<LossFormValues>[] = [
   'notes',
 ]
 
+type LossPrefill = {
+  product: LossProductOption | null
+  batchId: number | null
+}
+
+function parsePositiveInt(value: string | null): number | null {
+  if (value === null || !/^\d+$/.test(value)) {
+    return null
+  }
+
+  const parsed = Number.parseInt(value, 10)
+
+  return parsed > 0 ? parsed : null
+}
+
+/**
+ * `FR-REP-03` + B4: the expiring report opens the loss form with the batch
+ * and product IDs and the backend product name as query parameters. They are
+ * user-visible query state, not invented data; invalid params are ignored.
+ */
+function readLossPrefill(searchParams: URLSearchParams): LossPrefill {
+  const productId = parsePositiveInt(searchParams.get('product_id'))
+  const productName = searchParams.get('product_name')?.trim() ?? ''
+  const batchId = parsePositiveInt(searchParams.get('batch_id'))
+
+  if (productId === null || productName.length === 0 || batchId === null) {
+    return { product: null, batchId: null }
+  }
+
+  return {
+    product: { id: productId, name: productName, detail: null },
+    batchId,
+  }
+}
+
 /**
  * `FR-LOSS-02`: product and batch search plus `POST /losses` with exactly
  * `{ batch_id, quantity_lost, reason, notes }`. `FR-LOSS-04` caps the quantity
@@ -48,9 +83,14 @@ const FIELD_ORDER: readonly Path<LossFormValues>[] = [
  * rejects the loss.
  */
 export function LossForm() {
+  const [searchParams] = useSearchParams()
+  const [prefill] = useState(() => readLossPrefill(searchParams))
+  const initialBatchId =
+    prefill.product && prefill.batchId ? String(prefill.batchId) : ''
+  const [prefillActive, setPrefillActive] = useState(initialBatchId !== '')
   const [query, setQuery] = useState('')
   const [selectedProduct, setSelectedProduct] =
-    useState<LossProductOption | null>(null)
+    useState<LossProductOption | null>(prefill.product)
   const [selectedBatch, setSelectedBatch] = useState<LossBatchOption | null>(
     null,
   )
@@ -69,7 +109,7 @@ export function LossForm() {
     formState: { errors, isSubmitting },
   } = useForm<LossFormValues>({
     resolver: zodResolver(lossSchema),
-    defaultValues: { ...EMPTY_LOSS_FORM },
+    defaultValues: { ...EMPTY_LOSS_FORM, batch_id: initialBatchId },
   })
 
   // The stock cap depends on the current quantity, so the value is watched.
@@ -82,11 +122,20 @@ export function LossForm() {
   const products = useLossProductSearch(debouncedQuery)
   const batches = useLossBatches(selectedProduct?.id ?? null)
 
+  const prefilledBatch =
+    prefillActive &&
+    prefill.batchId !== null &&
+    prefill.product !== null &&
+    selectedProduct?.id === prefill.product.id
+      ? (batches.data?.find((batch) => batch.id === prefill.batchId) ?? null)
+      : null
+  const activeBatch = selectedBatch ?? prefilledBatch
+
   const parsedQuantity = /^\d+$/.test(quantity)
     ? Number.parseInt(quantity, 10)
     : 0
   const exceedsStock =
-    selectedBatch !== null && parsedQuantity > selectedBatch.availableQuantity
+    activeBatch !== null && parsedQuantity > activeBatch.availableQuantity
 
   function handleQueryChange(value: string) {
     setQuery(value)
@@ -94,6 +143,7 @@ export function LossForm() {
     if (value.trim().length > 0 && selectedProduct) {
       setSelectedProduct(null)
       setSelectedBatch(null)
+      setPrefillActive(false)
       setValue('batch_id', '')
     }
   }
@@ -101,6 +151,7 @@ export function LossForm() {
   function handleSelectProduct(product: LossProductOption) {
     setSelectedProduct(product)
     setSelectedBatch(null)
+    setPrefillActive(false)
     setValue('batch_id', '', { shouldValidate: false })
     setQuery('')
   }
@@ -108,6 +159,7 @@ export function LossForm() {
   function handleClearProduct() {
     setSelectedProduct(null)
     setSelectedBatch(null)
+    setPrefillActive(false)
     setValue('batch_id', '', { shouldValidate: true })
   }
 
@@ -131,10 +183,10 @@ export function LossForm() {
 
       const quantityLost = Number.parseInt(values.quantity_lost, 10)
 
-      if (selectedBatch && quantityLost > selectedBatch.availableQuantity) {
+      if (activeBatch && quantityLost > activeBatch.availableQuantity) {
         setError('quantity_lost', {
           type: 'validate',
-          message: `La cantidad no puede superar las ${selectedBatch.availableQuantity} unidades disponibles del lote.`,
+          message: `La cantidad no puede superar las ${activeBatch.availableQuantity} unidades disponibles del lote.`,
         })
         setFocus('quantity_lost')
         return
@@ -196,7 +248,7 @@ export function LossForm() {
           <LossBatchPicker
             productName={selectedProduct?.name ?? null}
             batches={batches.data ?? []}
-            selectedId={selectedBatch?.id ?? null}
+            selectedId={activeBatch?.id ?? null}
             onSelect={handleSelectBatch}
             isPending={batches.isPending}
             isError={batches.isError}
@@ -215,8 +267,8 @@ export function LossForm() {
           {formError ? <Alert>{formError}</Alert> : null}
 
           <p className="text-sm text-muted">
-            {selectedBatch
-              ? `Lote ${selectedBatch.batchNumber ?? '—'} · ${selectedBatch.availableQuantity} unidades disponibles.`
+            {activeBatch
+              ? `Lote ${activeBatch.batchNumber ?? '—'} · ${activeBatch.availableQuantity} unidades disponibles.`
               : 'Selecciona un lote para conocer su stock disponible.'}
           </p>
 
@@ -231,8 +283,8 @@ export function LossForm() {
 
           {exceedsStock && !errors.quantity_lost ? (
             <p role="alert" className="text-xs text-danger">
-              La cantidad supera las {selectedBatch?.availableQuantity}{' '}
-              unidades disponibles del lote.
+              La cantidad supera las {activeBatch?.availableQuantity} unidades
+              disponibles del lote.
             </p>
           ) : null}
 

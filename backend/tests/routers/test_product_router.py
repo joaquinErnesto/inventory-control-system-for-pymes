@@ -649,7 +649,7 @@ def test_get_products_invalid_sort_field(
 
     assert body["message"] == (
         "Invalid sort field. Allowed values: "
-        "name, base_price, created_at, min_stock_threshold"
+        "name, base_price, created_at, min_stock_threshold, stock"
     )
 
 # ==================================================
@@ -1485,3 +1485,138 @@ def test_delete_product_invalid_id_zero(
     )
 
     assert response.status_code == 422
+# ==================================================
+# B1. PRODUCT STOCK (D-05)
+# ==================================================
+
+def test_get_products_includes_stock_from_batches(
+    client,
+    admin_headers,
+    product_factory,
+    inventory_batch_factory,
+):
+    """
+    D-05/B1: product stock is the sum of current_quantity across its batches.
+    """
+
+    product = product_factory(name="Stocked product")
+
+    inventory_batch_factory(product=product, initial_quantity=30, current_quantity=30)
+    inventory_batch_factory(product=product, initial_quantity=20, current_quantity=12)
+
+    response = client.get(
+        "/api/v1/products/",
+        headers=admin_headers,
+    )
+
+    assert response.status_code == 200
+
+    products = response.json()["data"]
+    row = next(item for item in products if item["id"] == product.id)
+
+    assert row["stock"] == 42
+
+
+def test_get_products_stock_is_zero_without_batches(
+    client,
+    admin_headers,
+    product_factory,
+):
+    """
+    D-05/B1: a product without batches reports zero stock, not a missing field.
+    """
+
+    product = product_factory(name="Empty product")
+
+    response = client.get(
+        "/api/v1/products/",
+        headers=admin_headers,
+    )
+
+    assert response.status_code == 200
+
+    products = response.json()["data"]
+    row = next(item for item in products if item["id"] == product.id)
+
+    assert row["stock"] == 0
+
+
+def test_get_single_product_includes_stock(
+    client,
+    admin_headers,
+    product_factory,
+    inventory_batch_factory,
+):
+    """
+    D-05/B1: the detail endpoint exposes the same derived stock.
+    """
+
+    product = product_factory(name="Detail stock product")
+
+    inventory_batch_factory(product=product, initial_quantity=25, current_quantity=7)
+
+    response = client.get(
+        f"/api/v1/products/{product.id}",
+        headers=admin_headers,
+    )
+
+    assert response.status_code == 200
+    assert response.json()["data"]["stock"] == 7
+
+
+def test_search_products_includes_stock(
+    client,
+    admin_headers,
+    product_factory,
+    inventory_batch_factory,
+):
+    """
+    B1: `/products/search/` returns the same stock field.
+    """
+
+    product = product_factory(name="Searchable stock product")
+
+    inventory_batch_factory(product=product, initial_quantity=18, current_quantity=11)
+
+    response = client.get(
+        "/api/v1/products/search/",
+        headers=admin_headers,
+        params={"q": "Searchable stock"},
+    )
+
+    assert response.status_code == 200
+
+    products = response.json()["data"]
+    row = next(item for item in products if item["id"] == product.id)
+
+    assert row["stock"] == 11
+
+
+def test_get_products_sort_by_stock(
+    client,
+    admin_headers,
+    product_factory,
+    inventory_batch_factory,
+):
+    """
+    B1: stock is a supported sort field of `GET /products`.
+    """
+
+    low_product = product_factory(name="A low stock product")
+    high_product = product_factory(name="A high stock product")
+
+    inventory_batch_factory(product=low_product, initial_quantity=3, current_quantity=3)
+    inventory_batch_factory(product=high_product, initial_quantity=90, current_quantity=90)
+
+    response = client.get(
+        "/api/v1/products/",
+        headers=admin_headers,
+        params={"sort": "stock", "order": "desc", "limit": 100},
+    )
+
+    assert response.status_code == 200
+
+    products = response.json()["data"]
+    ids = [item["id"] for item in products]
+
+    assert ids.index(high_product.id) < ids.index(low_product.id)

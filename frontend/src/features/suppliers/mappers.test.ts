@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { formatDateTime } from '../../shared/lib/dates'
 import type { ApiListResponse } from '../../shared/types/api'
 import {
   mapSuppliers,
@@ -18,6 +19,8 @@ function supplier(overrides: Partial<SupplierDto> = {}): SupplierDto {
     address: 'Calle Martí #104, Guantánamo',
     is_active: true,
     created_at: '2026-11-18T09:30:00',
+    batch_count: 4,
+    last_entry_at: '2026-11-18T09:30:00',
     ...overrides,
   }
 }
@@ -47,11 +50,22 @@ describe('suppliers mappers', () => {
     expect(page.items).toHaveLength(1)
   })
 
-  it('FR-SUP-03: Lotes y Última entrada usan — mientras B7 siga abierta', () => {
+  it('FR-SUP-03: Lotes y Última entrada usan los agregados del backend', () => {
     const page = mapSuppliers(listResponse([supplier()]))
 
-    expect(page.items[0].batchesLabel).toBe('—')
-    expect(page.items[0].lastEntryLabel).toBe('—')
+    expect(page.items[0].batchesLabel).toBe('4')
+    expect(page.items[0].lastEntryLabel).toBe(
+      formatDateTime('2026-11-18T09:30:00'),
+    )
+  })
+
+  it('FR-SUP-03: un proveedor sin lotes muestra 0 y —', () => {
+    const page = mapSuppliers(
+      listResponse([supplier({ batch_count: 0, last_entry_at: null })]),
+    )
+
+    expect(page.items[0].batchesLabel).toBe('0')
+    expect(page.items[0].lastEntryLabel).toBe(formatDateTime(null))
   })
 
   it('FR-SUP-02: recorta los textos opcionales y marca el estado', () => {

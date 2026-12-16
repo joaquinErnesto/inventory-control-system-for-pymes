@@ -5,7 +5,7 @@ import type {
 
 /**
  * `FR-LOSS-01`: `GET /losses` returns the loss record with the batch and the
- * user IDs. Names are resolved with the catalogs (B3) or shown as `—`.
+ * user IDs plus the joined display names (B3). Missing names render as `—`.
  */
 export type LossLogDto = {
   id: number
@@ -15,6 +15,9 @@ export type LossLogDto = {
   reason: LossReasonValue
   notes: string | null
   logged_at: string
+  product_name: string | null
+  batch_number: string | null
+  username: string | null
 }
 
 /**
@@ -28,11 +31,26 @@ export type LossPayload = {
   notes: string | null
 }
 
-export type LossCatalogNames = {
-  productNames: ReadonlyMap<number, string>
-  batchNumbers: ReadonlyMap<number, string>
-  batchProducts: ReadonlyMap<number, number>
-  userNames: ReadonlyMap<number, string>
+/**
+ * `B5`: losses filter bar state. Values are kept as strings so the controls stay
+ * controlled; `buildLossParams` converts them into the query parameters.
+ */
+export type LossFilterValues = {
+  productId: string
+  reason: '' | LossReasonValue
+  userId: string
+  startDate: string
+  endDate: string
+}
+
+export type LossFilterProductOption = {
+  id: number
+  label: string
+}
+
+export type LossFilterUserOption = {
+  id: number
+  label: string
 }
 
 export type LossRow = {
@@ -103,15 +121,9 @@ export type LossBatchOption = {
 }
 
 /**
- * `FR-LOSS-06`: B3 lookups for the list. Batches carry `product_id`, which
- * lets the history resolve the product name without extra per-row calls.
+ * `FR-LOSS-06`: `B5` filter options come from the real catalogs. Display names
+ * of the list rows come joined from `GET /losses` (B3).
  */
-export type LossBatchCatalogDto = {
-  id: number
-  product_id: number
-  batch_number: string | null
-}
-
 export type LossCatalogItemDto = {
   id: number
   name: string

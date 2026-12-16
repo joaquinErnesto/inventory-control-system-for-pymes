@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 import uuid
 
@@ -53,6 +53,7 @@ def inventory_batch_factory(
         cost_price: Decimal = Decimal("10.00"),
         selling_price: Decimal = Decimal("15.00"),
         expiration_date: date | None = None,
+        received_date: datetime | None = None,
         notes: str = "Test inventory batch.",
         create_initial_transaction: bool = False
     ) -> InventoryBatch:
@@ -87,6 +88,9 @@ def inventory_batch_factory(
             expiration_date=expiration_date,
             notes=notes,
         )
+
+        if received_date is not None:
+            batch.received_date = received_date
 
         db.add(batch)
         db.commit()

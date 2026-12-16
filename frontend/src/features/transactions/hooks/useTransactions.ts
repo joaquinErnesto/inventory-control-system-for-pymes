@@ -9,16 +9,11 @@ import { mapMovements } from '../mappers'
 import { fetchTransactions } from '../services/transactionsService'
 import type { InventoryTransactionDto } from '../types'
 
-export function useTransactions(
-  params: MovementListParams,
-  productNames: ReadonlyMap<number, string>,
-  batchNumbers: ReadonlyMap<number, string>,
-  userNames: ReadonlyMap<number, string>,
-) {
+export function useTransactions(params: MovementListParams) {
   const selectMovements = useCallback(
     (response: ApiListResponse<InventoryTransactionDto>) =>
-      mapMovements(response, { productNames, batchNumbers, userNames }),
-    [productNames, batchNumbers, userNames],
+      mapMovements(response),
+    [],
   )
 
   return useQuery({

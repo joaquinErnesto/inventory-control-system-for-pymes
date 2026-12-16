@@ -7,7 +7,7 @@ import { MemoryRouter } from 'react-router'
 import type { ReactNode } from 'react'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { formatDate } from '../../../shared/lib/dates'
-import { formatMoney } from '../../../shared/lib/money'
+import { moneyText } from '../../../test/queries'
 import type { SalesPerformanceDto, SalesRecordDto } from '../types'
 import { SalesPerformanceReportPage } from './SalesPerformanceReportPage'
 
@@ -79,7 +79,7 @@ function renderReport() {
 }
 
 function recordsTable() {
-  return screen.getByRole('table', { name: 'Ventas del período' })
+  return screen.findByRole('table', { name: 'Ventas del período' })
 }
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
@@ -138,8 +138,8 @@ describe('SalesPerformanceReportPage', () => {
     expect(within(region).getByText('Ticket promedio')).toBeInTheDocument()
 
     expect(within(region).getByText('3')).toBeInTheDocument()
-    expect(within(region).getByText(formatMoney('620.19'))).toBeInTheDocument()
-    expect(within(region).getByText(formatMoney('206.73'))).toBeInTheDocument()
+    expect(within(region).getByText(moneyText('620.19'))).toBeInTheDocument()
+    expect(within(region).getByText(moneyText('206.73'))).toBeInTheDocument()
   })
 
   it('FR-REP-04: agrupa la serie diaria en el cliente y la declara derivada', async () => {
@@ -154,9 +154,9 @@ describe('SalesPerformanceReportPage', () => {
     // Header + 2 days.
     expect(rows).toHaveLength(3)
     expect(within(table).getByText(formatDate('2026-12-10'))).toBeInTheDocument()
-    expect(within(table).getByText(formatMoney('0.19'))).toBeInTheDocument()
+    expect(within(table).getByText(moneyText('0.19'))).toBeInTheDocument()
     expect(within(table).getByText(formatDate('2026-12-11'))).toBeInTheDocument()
-    expect(within(table).getByText(formatMoney('620.00'))).toBeInTheDocument()
+    expect(within(table).getByText(moneyText('620.00'))).toBeInTheDocument()
 
     expect(
       screen.getByText(/Calculada en el cliente a partir de las ventas del período/),
@@ -166,11 +166,11 @@ describe('SalesPerformanceReportPage', () => {
   it('FR-REP-04: la tabla de ventas usa los registros devueltos', async () => {
     renderReport()
 
-    const table = recordsTable()
+    const table = await recordsTable()
 
     expect(await within(table).findByText('#45')).toBeInTheDocument()
     expect(within(table).getByText('#46')).toBeInTheDocument()
-    expect(within(table).getByText(formatMoney('500.00'))).toBeInTheDocument()
+    expect(within(table).getByText(moneyText('500.00'))).toBeInTheDocument()
   })
 
   it('FR-REP-06: sin ventas muestra el vacío del gráfico y de la tabla', async () => {

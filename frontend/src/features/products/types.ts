@@ -13,6 +13,8 @@ export type ProductDto = {
   min_stock_threshold: number
   is_active: boolean
   created_at: string
+  // D-05/B1: sum of current_quantity across the product's batches.
+  stock: number
 }
 
 export type ProductPayload = {
@@ -35,8 +37,11 @@ export type CategoryDto = {
 export type ProductMovementDto = {
   id: number
   product_id: number
+  product_name: string
   batch_id: number
+  batch_number: string | null
   user_id: number
+  username: string | null
   quantity_changed: number
   transaction_type: string
   sale_id: number | null
@@ -50,7 +55,6 @@ export type ProductMovementRow = {
   performedAt: string
   typeLabel: string
   quantity: number
-  // B3: `/inventory-transactions` returns ids, not batch numbers or usernames.
   batchLabel: string
   userLabel: string
   notes: string | null

@@ -54,8 +54,8 @@ export function ProductSummary({ product, categoryName }: ProductSummaryProps) {
             {formatCount(product.min_stock_threshold)}
           </span>
         </SummaryItem>
-        <SummaryItem label="Stock" hint="Las existencias por producto aún no están disponibles.">
-          <span className="font-mono text-muted">—</span>
+        <SummaryItem label="Stock">
+          <span className="font-mono">{formatCount(product.stock)}</span>
         </SummaryItem>
         <SummaryItem label="Registrado">
           {formatDateTime(product.created_at)}

@@ -38,9 +38,9 @@ const USER_CATALOG_PARAMS: SortedListParams = {
 }
 
 /**
- * FR-MOV-03: product, batch and user names are resolved with the real
- * catalogs. The employee never requests `GET /users`; their own name comes
- * from `useAuth()` and the backend already scopes their movements.
+ * FR-MOV-03: `B5` filter options come from the real catalogs. Display names
+ * of the rows come joined from `GET /inventory-transactions` (B3). The
+ * employee never requests `GET /users` because only admins filter by user.
  */
 export function useMovementCatalogs() {
   const { user } = useAuth()
@@ -92,47 +92,10 @@ export function useMovementCatalogs() {
     [users.data],
   )
 
-  const productNames = useMemo(
-    () =>
-      new Map<number, string>(
-        (products.data?.data ?? []).map((product) => [product.id, product.name]),
-      ),
-    [products.data],
-  )
-
-  const batchNumbers = useMemo(() => {
-    const labels = new Map<number, string>()
-
-    for (const batch of batches.data?.data ?? []) {
-      if (batch.batch_number) {
-        labels.set(batch.id, batch.batch_number)
-      }
-    }
-
-    return labels
-  }, [batches.data])
-
-  const userNames = useMemo(() => {
-    const labels = new Map<number, string>()
-
-    for (const catalogUser of users.data?.data ?? []) {
-      labels.set(catalogUser.id, catalogUser.username)
-    }
-
-    if (user) {
-      labels.set(user.id, user.username)
-    }
-
-    return labels
-  }, [users.data, user])
-
   return {
     productOptions,
     batchOptions,
     userOptions,
-    productNames,
-    batchNumbers,
-    userNames,
     canFilterByUser: isAdmin,
     productFilterUnavailable: products.isError,
     batchFilterUnavailable: batches.isError,

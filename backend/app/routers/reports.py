@@ -6,7 +6,7 @@ from fastapi import (
     Query
 )
 
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 from sqlalchemy import func
 
 from typing import Optional, List
@@ -63,10 +63,16 @@ def get_low_stock_report(
             models.Product.id,
             models.Product.name,
             models.Product.min_stock_threshold,
+            models.Category.name.label("category_name"),
+            func.max(models.InventoryBatch.received_date).label("last_entry_at"),
             func.coalesce(
                 func.sum(models.InventoryBatch.current_quantity),
                 0
             ).label("current_stock")
+        )
+        .join(
+            models.Category,
+            models.Product.category_id == models.Category.id
         )
         .outerjoin(
             models.InventoryBatch,
@@ -76,7 +82,8 @@ def get_low_stock_report(
         .group_by(
             models.Product.id,
             models.Product.name,
-            models.Product.min_stock_threshold
+            models.Product.min_stock_threshold,
+            models.Category.name
         )
         .all()
     )
@@ -98,6 +105,8 @@ def get_low_stock_report(
                         if row.current_stock < row.min_stock_threshold
                         else "AT_THRESHOLD"
                     ),
+                    category_name=row.category_name,
+                    last_entry_at=row.last_entry_at,
                 )
             )
 
@@ -245,7 +254,10 @@ def get_sales_performance(
         )
         
     # Base query for all sales within the date range
-    query = db.query(models.Sale).filter(
+    query = db.query(models.Sale).options(
+        joinedload(models.Sale.customer),
+        joinedload(models.Sale.user),
+    ).filter(
         models.Sale.sold_at.between(start_date, end_date)
     )
     
@@ -327,7 +339,10 @@ def get_expiring_soon(
     # - Have an expiration date
     # - Are not yet expired (expiration_date >= today)
     # - Expire within the threshold (expiration_date <= threshold_date)
-    expiring_batches = db.query(models.InventoryBatch).filter(
+    expiring_batches = db.query(models.InventoryBatch).options(
+        joinedload(models.InventoryBatch.product),
+        joinedload(models.InventoryBatch.supplier),
+    ).filter(
         models.InventoryBatch.expiration_date.isnot(None),
         models.InventoryBatch.expiration_date >= today,
         models.InventoryBatch.expiration_date <= threshold_date,
@@ -343,11 +358,16 @@ def get_expiring_soon(
         
         report.append(
             schemas.ExpiringBatchResponse(
-                product_name=batch.product.name, # Accessed via SQLAlchemy relationship
+                batch_id=batch.id,
+                product_id=batch.product_id,
+                product_name=batch.product.name,
                 batch_number=batch.batch_number,
+                supplier=batch.supplier.name if batch.supplier else None,
                 current_quantity=batch.current_quantity,
+                cost_price=batch.cost_price,
+                selling_price=batch.selling_price,
                 expiration_date=batch.expiration_date,
-                days_remaining=remaining
+                days_remaining=remaining,
             )
         )
 

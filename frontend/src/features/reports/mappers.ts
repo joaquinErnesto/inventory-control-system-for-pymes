@@ -6,14 +6,21 @@ import {
   type PaymentMethodValue,
   type PaymentStatusValue,
 } from '../../shared/constants/enums'
+import { mapAuditBalance } from '../../shared/lib/batchAudit'
 import { formatUnits } from '../../shared/lib/counts'
 import { formatDate, formatDateTime } from '../../shared/lib/dates'
 import { formatMoney } from '../../shared/lib/money'
+import { mapPage, type PageModel } from '../../shared/lib/pagination'
+import type { ApiListResponse } from '../../shared/types/api'
 import {
   EXPIRING_CRITICAL_DAYS,
   LOW_STOCK_STATUS_LABELS,
 } from './constants'
 import type {
+  BatchAuditReportDto,
+  BatchAuditRow,
+  BatchPickerDto,
+  BatchPickerRow,
   DailySalesPoint,
   ExpiringBatchDto,
   ExpiringRow,
@@ -60,25 +67,32 @@ export function mapLowStock(items: readonly LowStockItemDto[]): LowStockRow[] {
       minThreshold: item.min_threshold,
       shortage: shortage.gt(0) ? shortage.toFixed(0) : '0',
       status: item.status === 'REORDER_NOW' ? 'reorder' : 'at_threshold',
-      statusLabel: LOW_STOCK_STATUS_LABELS[item.status] ?? '—',
+      statusLabel: LOW_STOCK_STATUS_LABELS[item.status] ?? '-',
+      categoryName: item.category_name,
+      lastEntryLabel: formatDateTime(item.last_entry_at),
     }
   })
 }
 
 /**
- * `FR-REP-03` + B4: the rows carry no `batch_id`, so they cannot link to a
- * batch and offer no loss action. The urgency label is derived from the
- * backend's own `days_remaining`.
+ * `FR-REP-03` + B4: the rows carry the real batch/product IDs, supplier and
+ * prices. Prices are formatted with `Intl` from the backend decimal strings;
+ * the urgency label is derived from the backend's own `days_remaining`.
  */
 export function mapExpiringBatches(
   items: readonly ExpiringBatchDto[],
 ): ExpiringRow[] {
-  return items.map((item, index) => ({
-    id: `${item.product_name}-${item.batch_number ?? 'sin-lote'}-${item.expiration_date}-${index}`,
+  return items.map((item) => ({
+    id: String(item.batch_id),
+    batchId: item.batch_id,
+    productId: item.product_id,
     productName: item.product_name,
     batchLabel: item.batch_number?.trim() || '—',
+    supplierName: item.supplier?.trim() || null,
     quantity: item.current_quantity,
     quantityLabel: formatUnits(item.current_quantity),
+    costPriceLabel: formatMoney(item.cost_price),
+    sellingPriceLabel: formatMoney(item.selling_price),
     expiresAt: formatDate(item.expiration_date),
     daysRemaining: item.days_remaining,
     daysLabel: daysLabel(item.days_remaining),
@@ -137,4 +151,32 @@ export function mapSalesPerformance(
       total: formatMoney(record.total_amount),
     })),
   }
+}
+
+/**
+ * `FR-REP-07`: the batch selector projects the real `GET /batches` fields,
+ * including the joined product name resolved by the backend (B3).
+ */
+export function mapBatchPicker(
+  response: ApiListResponse<BatchPickerDto>,
+): PageModel<BatchPickerRow> {
+  return mapPage(response, (batch) => ({
+    id: batch.id,
+    batchLabel: batch.batch_number?.trim() || `#${batch.id}`,
+    currentQuantity: batch.current_quantity,
+    expiresAt: batch.expiration_date
+      ? formatDate(batch.expiration_date)
+      : null,
+    receivedAt: formatDateTime(batch.received_date),
+  }))
+}
+
+/**
+ * `FR-REP-07`: the running balance is the same derived value the batch detail
+ * shows, so both screens use `shared/lib/batchAudit`.
+ */
+export function mapBatchAuditReport(
+  report: BatchAuditReportDto,
+): BatchAuditRow[] {
+  return mapAuditBalance(report)
 }

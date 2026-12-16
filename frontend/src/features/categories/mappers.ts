@@ -1,3 +1,4 @@
+import { formatCount } from '../../shared/lib/counts'
 import { mapPage, type PageModel } from '../../shared/lib/pagination'
 import type { ApiListResponse } from '../../shared/types/api'
 import type {
@@ -14,12 +15,13 @@ export function mapCategories(
     id: category.id,
     name: category.name,
     description: category.description?.trim() || null,
-    // B7: `GET /categories` does not expose a product count yet.
-    productsLabel: '—',
+    productsLabel: formatCount(category.product_count),
   }))
 }
 
-export function mapCategoryToForm(category: CategoryDto): CategoryFormValues {
+export function mapCategoryToForm(
+  category: Pick<CategoryDto, 'name' | 'description'>,
+): CategoryFormValues {
   return {
     name: category.name,
     description: category.description ?? '',

@@ -4,6 +4,7 @@ import {
   type TransactionTypeValue,
 } from '../../shared/constants/enums'
 import { formatDateTime } from '../../shared/lib/dates'
+import { formatCount } from '../../shared/lib/counts'
 import { formatMoney } from '../../shared/lib/money'
 import { mapPage, type PageModel } from '../../shared/lib/pagination'
 import type { ApiListResponse, ApiSuccessResponse } from '../../shared/types/api'
@@ -28,8 +29,8 @@ export function mapProducts(
     categoryName: categoryNames.get(product.category_id) ?? null,
     unitLabel: UNIT_LABELS[product.unit_of_measure] ?? '—',
     price: formatMoney(product.base_price),
-    // B1: `GET /products` does not expose stock yet. Never aggregate batches.
-    stock: '—',
+    // D-05/B1: stock arrives derived from the product's batches.
+    stock: formatCount(product.stock),
     minStockThreshold: Number.isFinite(product.min_stock_threshold)
       ? product.min_stock_threshold
       : null,
@@ -87,8 +88,9 @@ export function mapProductMovements(
       TRANSACTION_TYPE_LABELS[movement.transaction_type as TransactionTypeValue] ??
       '—',
     quantity: movement.quantity_changed,
-    batchLabel: '—',
-    userLabel: '—',
+    // B3: the backend joins batch number and username into the response.
+    batchLabel: movement.batch_number?.trim() || '—',
+    userLabel: movement.username?.trim() || '—',
     notes: movement.notes,
   }))
 }

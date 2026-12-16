@@ -1,18 +1,21 @@
-import { useId } from 'react'
+import { useState } from 'react'
 import { requestErrorMessage } from '../../../shared/api/errors'
 import { Alert } from '../../../shared/components/feedback/Alert'
 import { Button } from '../../../shared/components/ui/Button'
+import { PASSWORD_MIN_LENGTH } from '../../../shared/constants/validation'
+import { OwnPasswordDialog } from '../components/OwnPasswordDialog'
 import { useProfile } from '../hooks/useProfile'
 
 /**
  * `FR-PROF-01`: real `GET /users/me` fields only (id, username, role,
  * created_at); the preference blocks with no backend were removed.
- * `FR-PROF-02`: the self-service password change stays disabled with the
- * reason until `PUT /users/me/password` exists (B8).
+ * `FR-PROF-02` / B8: the self-service password change is enabled and sends
+ * `current_password` + `new_password` to `PUT /users/me/password`.
  */
 export function ProfilePage() {
-  const passwordHelpId = useId()
   const profile = useProfile()
+  const [isPasswordDialogOpen, setPasswordDialogOpen] = useState(false)
+  const [passwordChanged, setPasswordChanged] = useState(false)
 
   return (
     <section className="mx-auto max-w-2xl space-y-6">
@@ -92,13 +95,23 @@ export function ProfilePage() {
           >
             <h2 className="text-base font-semibold text-ink">Contraseña</h2>
 
-            <p id={passwordHelpId} className="text-sm text-muted">
-              La API solo permite que un administrador cambie contraseñas (B8).
-              El cambio desde tu propio perfil estará disponible cuando exista
-              el cambio de contraseña propia.
+            {passwordChanged ? (
+              <p role="status" className="text-sm text-palm">
+                Contraseña actualizada.
+              </p>
+            ) : null}
+
+            <p className="text-sm text-muted">
+              Cambia tu contraseña confirmando la actual. La nueva debe tener al
+              menos {PASSWORD_MIN_LENGTH} caracteres.
             </p>
 
-            <Button disabled aria-describedby={passwordHelpId}>
+            <Button
+              onClick={() => {
+                setPasswordChanged(false)
+                setPasswordDialogOpen(true)
+              }}
+            >
               Cambiar contraseña
             </Button>
           </section>
@@ -107,6 +120,16 @@ export function ProfilePage() {
             Las preferencias de la cuenta se retiraron porque la API no las
             expone.
           </p>
+
+          {isPasswordDialogOpen ? (
+            <OwnPasswordDialog
+              onClose={() => setPasswordDialogOpen(false)}
+              onSuccess={() => {
+                setPasswordDialogOpen(false)
+                setPasswordChanged(true)
+              }}
+            />
+          ) : null}
         </>
       ) : null}
     </section>

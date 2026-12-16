@@ -1,6 +1,4 @@
-import { useId } from 'react'
 import { Link } from 'react-router'
-import { Button } from '../../../shared/components/ui/Button'
 import { Icon } from '../../../shared/components/ui/Icon'
 import { paths } from '../../../shared/constants/navigation'
 
@@ -23,16 +21,19 @@ const REPORTS = [
     description: 'KPIs, serie diaria y ventas de un período.',
     icon: 'monitoring',
   },
+  {
+    to: paths.reportsBatchAudit,
+    title: 'Auditoría de lote',
+    description: 'Movimientos y saldo de un lote seleccionado.',
+    icon: 'history',
+  },
 ] as const
 
 /**
- * `FR-REP-01`: the hub only navigates. There is no export endpoint, so
- * "Exportar CSV" is rendered disabled with the reason instead of as a dead
- * button or an invented download.
+ * `FR-REP-01`: the hub only navigates. `D-07` keeps CSV export out of the
+ * MVP, so the hub does not render a dead button or an invented download.
  */
 export function ReportsHubPage() {
-  const exportHelpId = useId()
-
   return (
     <section className="space-y-6">
       <header>
@@ -43,7 +44,7 @@ export function ReportsHubPage() {
         </p>
       </header>
 
-      <ul aria-label="Reportes disponibles" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      <ul aria-label="Reportes disponibles" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {REPORTS.map((report) => (
           <li key={report.to}>
             <Link
@@ -59,20 +60,6 @@ export function ReportsHubPage() {
           </li>
         ))}
       </ul>
-
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-[8px] border border-line bg-surface p-5">
-        <div>
-          <p className="text-sm font-semibold text-ink">Exportar</p>
-          <p id={exportHelpId} className="mt-1 text-sm text-muted">
-            La API no expone exportación a CSV ni a ningún otro formato, así
-            que la acción queda deshabilitada.
-          </p>
-        </div>
-
-        <Button disabled aria-describedby={exportHelpId}>
-          Exportar CSV
-        </Button>
-      </div>
     </section>
   )
 }

@@ -1,3 +1,9 @@
+import type {
+  LossReasonValue,
+  PaymentMethodValue,
+  PaymentStatusValue,
+} from '../constants/enums'
+
 export type SortOrder = 'asc' | 'desc'
 
 export type PaginationParams = {
@@ -28,6 +34,31 @@ export type MovementListParams = SortedListParams & {
   transaction_type?: 'IN' | 'OUT' | 'LOSS' | 'ADJUSTMENT'
   sale_id?: number
   loss_id?: number
+  start_date?: string
+  end_date?: string
+}
+
+/**
+ * `B5`: server-side filters of `GET /sales`. Every value is optional; the
+ * client never filters a loaded page.
+ */
+export type SaleListParams = SortedListParams & {
+  customer_id?: number
+  user_id?: number
+  payment_method?: PaymentMethodValue
+  payment_status?: PaymentStatusValue
+  start_date?: string
+  end_date?: string
+}
+
+/**
+ * `B5`: server-side filters of `GET /losses`. `user_id` is ignored by the
+ * backend for employees, who always see their own records.
+ */
+export type LossListParams = SortedListParams & {
+  product_id?: number
+  reason?: LossReasonValue
+  user_id?: number
   start_date?: string
   end_date?: string
 }
@@ -69,12 +100,12 @@ export const queryKeys = {
   },
   sales: {
     all: saleKeys,
-    list: (params: SortedListParams) => [...saleKeys, 'list', params] as const,
+    list: (params: SaleListParams) => [...saleKeys, 'list', params] as const,
     detail: (id: number) => [...saleKeys, 'detail', id] as const,
   },
   losses: {
     all: lossKeys,
-    list: (params: SortedListParams) => [...lossKeys, 'list', params] as const,
+    list: (params: LossListParams) => [...lossKeys, 'list', params] as const,
     detail: (id: number) => [...lossKeys, 'detail', id] as const,
   },
   movements: {
@@ -106,6 +137,7 @@ export const queryKeys = {
   users: {
     all: userKeys,
     list: (params: SortedListParams) => [...userKeys, 'list', params] as const,
+    search: (params: SearchParams) => [...userKeys, 'search', params] as const,
     detail: (id: number) => [...userKeys, 'detail', id] as const,
     me: () => [...userKeys, 'me'] as const,
   },
@@ -113,6 +145,8 @@ export const queryKeys = {
     all: reportKeys,
     lowStock: () => [...reportKeys, 'low-stock'] as const,
     batchAudit: (batchId: number) => [...reportKeys, 'batch-audit', batchId] as const,
+    batchPicker: (params: SortedListParams) =>
+      [...reportKeys, 'batch-picker', params] as const,
     salesPerformance: (params: SalesPerformanceParams) =>
       [...reportKeys, 'sales-performance', params] as const,
     expiringSoon: (days: number) => [...reportKeys, 'expiring-soon', days] as const,

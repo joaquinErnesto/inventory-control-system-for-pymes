@@ -22,6 +22,9 @@ function customer(overrides: Partial<CustomerDto> = {}): CustomerDto {
     email: 'juan.perez@example.com',
     address: 'Baracoa, Guantánamo',
     created_at: '2026-11-18T09:30:00',
+    purchase_count: 0,
+    last_purchase_at: null,
+    total_purchased: '0.00',
     ...overrides,
   }
 }

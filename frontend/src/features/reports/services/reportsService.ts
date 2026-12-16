@@ -1,7 +1,9 @@
 import { http } from '../../../shared/api/http'
-import type { SalesPerformanceParams } from '../../../shared/api/queryKeys'
-import type { ApiSuccessResponse } from '../../../shared/types/api'
+import type { SalesPerformanceParams, SortedListParams } from '../../../shared/api/queryKeys'
+import type { ApiListResponse, ApiSuccessResponse } from '../../../shared/types/api'
 import type {
+  BatchAuditReportDto,
+  BatchPickerDto,
   ExpiringBatchDto,
   LowStockItemDto,
   SalesPerformanceDto,
@@ -42,6 +44,35 @@ export async function fetchSalesPerformance(
   const { data } = await http.get<ApiSuccessResponse<SalesPerformanceDto>>(
     '/reports/sales-performance',
     { params },
+  )
+
+  return data.data
+}
+
+/**
+ * `FR-REP-07`: the batch selector reads the same server-paginated list as the
+ * inventory screen; no client-side search is invented because `GET /batches`
+ * has no free-text parameter.
+ */
+export async function fetchBatchPicker(
+  params: SortedListParams,
+): Promise<ApiListResponse<BatchPickerDto>> {
+  const { data } = await http.get<ApiListResponse<BatchPickerDto>>('/batches/', {
+    params,
+  })
+
+  return data
+}
+
+/**
+ * `FR-REP-07`: admin-only audit endpoint; the backend returns 404 when the
+ * batch does not exist.
+ */
+export async function fetchBatchAuditReport(
+  batchId: number,
+): Promise<BatchAuditReportDto> {
+  const { data } = await http.get<ApiSuccessResponse<BatchAuditReportDto>>(
+    `/reports/batch-audit/${batchId}`,
   )
 
   return data.data

@@ -13,6 +13,19 @@ export type InventoryBatchDto = {
   notes: string | null
   created_by_user_id: number
   received_date: string
+  // B3: display names resolved by the backend joins.
+  product_name: string
+  supplier_name: string | null
+}
+
+/**
+ * FR-INV-02: filter-bar state. Values stay as strings because they come from
+ * native controls; `buildBatchListParams` decides which ones reach the API.
+ */
+export type BatchFilterValues = {
+  supplierId: string
+  hasStock: boolean
+  expiresBefore: string
 }
 
 /**
@@ -44,6 +57,8 @@ export type InventoryBatchRow = {
 export type InventoryBatchDetail = {
   id: number
   batchNumber: string | null
+  productName: string | null
+  supplierName: string | null
   receivedAt: string
   expiresAt: string | null
   initialQuantity: number
@@ -82,15 +97,6 @@ export type CatalogOption = {
   id: number
   name: string
   detail: string | null
-}
-
-/**
- * B3: only the display name is needed from `GET /products/{id}` and
- * `GET /suppliers/{id}`.
- */
-export type NamedEntityDto = {
-  id: number
-  name: string
 }
 
 export type BatchAuditTransactionDto = {

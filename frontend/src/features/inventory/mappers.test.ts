@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import type { ApiListResponse } from '../../shared/types/api'
 import { formatDate, formatDateTime } from '../../shared/lib/dates'
 import { formatMoney } from '../../shared/lib/money'
-import { mapBatches, mapBatchAudit, mapBatchDetail, mapBatchFormToPayload, mapCatalogNames, mapReceiveSummary } from './mappers'
-import type { BatchAuditDto, CatalogItemDto, InventoryBatchDto } from './types'
+import { mapBatches, mapBatchAudit, mapBatchDetail, mapBatchFormToPayload, mapReceiveSummary } from './mappers'
+import type { BatchAuditDto, InventoryBatchDto } from './types'
 
 function batch(
   overrides: Partial<InventoryBatchDto> = {},
@@ -21,6 +21,8 @@ function batch(
     notes: null,
     created_by_user_id: 1,
     received_date: '2026-11-18T09:30:00',
+    product_name: 'Leche entera 1L',
+    supplier_name: 'Distribuidora Oriente',
     ...overrides,
   }
 }
@@ -42,40 +44,17 @@ function listResponse(
   }
 }
 
-function catalogResponse(
-  data: CatalogItemDto[],
-): ApiListResponse<CatalogItemDto> {
-  return {
-    success: true,
-    data,
-    pagination: {
-      page: 1,
-      page_size: 100,
-      total_items: data.length,
-      total_pages: 1,
-      has_next: false,
-      has_previous: false,
-    },
-  }
-}
-
 describe('mapBatches', () => {
-  it('FR-INV-01: resuelve producto y proveedor por catálogo', () => {
-    const page = mapBatches(
-      listResponse([batch()]),
-      new Map([[11, 'Leche entera 1L']]),
-      new Map([[4, 'Distribuidora Oriente']]),
-    )
+  it('FR-INV-01: proyecta producto y proveedor unidos por el backend', () => {
+    const page = mapBatches(listResponse([batch()]))
 
     expect(page.items[0].productName).toBe('Leche entera 1L')
     expect(page.items[0].supplierName).toBe('Distribuidora Oriente')
   })
 
-  it('FR-INV-01: cae a — cuando el catálogo no contiene el id', () => {
+  it('FR-INV-01: cae a null cuando el DTO no trae nombres', () => {
     const page = mapBatches(
-      listResponse([batch({ product_id: 999, supplier_id: 998 })]),
-      new Map(),
-      new Map(),
+      listResponse([batch({ product_name: '', supplier_name: null })]),
     )
 
     expect(page.items[0].productName).toBeNull()
@@ -83,11 +62,7 @@ describe('mapBatches', () => {
   })
 
   it('FR-INV-01: un lote sin proveedor no inventa un nombre', () => {
-    const page = mapBatches(
-      listResponse([batch({ supplier_id: null })]),
-      new Map([[11, 'Leche entera 1L']]),
-      new Map([[4, 'Distribuidora Oriente']]),
-    )
+    const page = mapBatches(listResponse([batch({ supplier_name: null })]))
 
     expect(page.items[0].supplierName).toBeNull()
   })
@@ -154,6 +129,8 @@ describe('mapBatchDetail', () => {
       currentQuantity: 14,
       costPrice: formatMoney('180.00'),
       sellingPrice: formatMoney('250.00'),
+      productName: 'Leche entera 1L',
+      supplierName: 'Distribuidora Oriente',
       notes: null,
     })
   })
@@ -431,17 +408,4 @@ describe('mapReceiveSummary', () => {
   })
 })
 
-describe('mapCatalogNames', () => {
-  it('FR-INV-01: indexa el catálogo por id', () => {
-    const names = mapCatalogNames(
-      catalogResponse([
-        { id: 11, name: 'Leche entera 1L' },
-        { id: 12, name: 'Pan de molde' },
-      ]),
-    )
 
-    expect(names.get(11)).toBe('Leche entera 1L')
-    expect(names.get(12)).toBe('Pan de molde')
-    expect(names.get(13)).toBeUndefined()
-  })
-})

@@ -1,6 +1,6 @@
 from datetime import date
 
-from sqlalchemy.orm import Session, Query
+from sqlalchemy.orm import Session, Query, joinedload
 
 from fastapi import HTTPException
 
@@ -152,7 +152,10 @@ def list_inventory_batches(
         "selling_price": models.InventoryBatch.selling_price,
     }
 
-    query = db.query(models.InventoryBatch)
+    query = db.query(models.InventoryBatch).options(
+        joinedload(models.InventoryBatch.product),
+        joinedload(models.InventoryBatch.supplier),
+    )
 
     if product_id is not None:
         query = query.filter(
@@ -208,6 +211,10 @@ def _get_batch_or_404(
 
     batch = (
         db.query(models.InventoryBatch)
+        .options(
+            joinedload(models.InventoryBatch.product),
+            joinedload(models.InventoryBatch.supplier),
+        )
         .filter(models.InventoryBatch.id == batch_id)
         .first()
     )

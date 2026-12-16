@@ -82,7 +82,9 @@ export type SalePayload = {
 export type SaleDto = {
   id: number
   customer_id: number | null
+  customer_name: string | null
   user_id: number
+  employee_username: string
   payment_method: PaymentMethodValue
   payment_status: PaymentStatusValue
   total_amount: string
@@ -90,14 +92,15 @@ export type SaleDto = {
 }
 
 /**
- * `FR-SALES-08`: `GET /sales` returns the sale header plus its items. B3 is
- * still open for this endpoint, so it carries `customer_id`/`user_id` and no
- * names; the history resolves them with the catalogs or shows the ID.
+ * `FR-SALES-08`: `GET /sales` returns the sale header plus its items and the
+ * B3 display names resolved by the backend joins.
  */
 export type SaleListDto = {
   id: number
   customer_id: number | null
+  customer_name: string | null
   user_id: number
+  employee_username: string
   payment_method: PaymentMethodValue
   payment_status: PaymentStatusValue
   total_amount: string
@@ -131,27 +134,28 @@ export type SaleReceiptDto = {
 }
 
 /**
- * `FR-SALES-08` / `FR-SALES-06`: names used to fill the B3 gap in the list.
- * The receipt does not need them because the backend sends them.
+ * `B5`: sales filter bar state. Values are kept as strings so the controls stay
+ * controlled; `buildSaleParams` converts them into the query parameters.
  */
-export type SaleCatalogNames = {
-  customerNames: ReadonlyMap<number, string>
-  userNames: ReadonlyMap<number, string>
+export type SaleFilterValues = {
+  customerId: string
+  paymentMethod: '' | PaymentMethodValue
+  paymentStatus: '' | PaymentStatusValue
+  startDate: string
+  endDate: string
+}
+
+export type SaleCustomerOption = {
+  id: number
+  label: string
 }
 
 /**
- * `FR-SALES-08`: B3 lookups. `GET /customers` is available to every
- * authenticated user, but `GET /users` is admin-only, so the cashier name
- * falls back to the ID for an employee (see `SPEC.md` B3).
+ * `FR-SALES-08`: customer catalog for the B5 filter dropdown.
  */
 export type SaleCustomerCatalogDto = {
   id: number
   name: string
-}
-
-export type SaleUserCatalogDto = {
-  id: number
-  username: string
 }
 
 export type SaleHistoryRow = {

@@ -1,12 +1,17 @@
 import { describe, expect, it } from 'vitest'
+import { formatUnits } from '../../shared/lib/counts'
 import { formatDate, formatDateTime } from '../../shared/lib/dates'
 import { formatMoney } from '../../shared/lib/money'
 import {
+  mapBatchAuditReport,
+  mapBatchPicker,
   mapExpiringBatches,
   mapLowStock,
   mapSalesPerformance,
 } from './mappers'
 import type {
+  BatchAuditReportDto,
+  BatchPickerDto,
   ExpiringBatchDto,
   LowStockItemDto,
   SalesPerformanceDto,
@@ -22,6 +27,8 @@ function lowStockItem(
     current_stock: 2,
     min_threshold: 5,
     status: 'REORDER_NOW',
+    category_name: 'Lácteos',
+    last_entry_at: '2026-11-18T09:30:00',
     ...overrides,
   }
 }
@@ -38,6 +45,8 @@ describe('mapLowStock', () => {
       shortage: '3',
       status: 'reorder',
       statusLabel: 'Reponer ya',
+      categoryName: 'Lácteos',
+      lastEntryLabel: formatDateTime('2026-11-18T09:30:00'),
     })
   })
 
@@ -62,9 +71,14 @@ function expiring(
   overrides: Partial<ExpiringBatchDto> = {},
 ): ExpiringBatchDto {
   return {
+    batch_id: 31,
+    product_id: 11,
     product_name: 'Leche entera 1L',
     batch_number: 'B-LEC-001',
+    supplier: 'Distribuidora Oriente',
     current_quantity: 4,
+    cost_price: '180.00',
+    selling_price: '250.00',
     expiration_date: '2026-12-14',
     days_remaining: 3,
     ...overrides,
@@ -72,13 +86,19 @@ function expiring(
 }
 
 describe('mapExpiringBatches', () => {
-  it('FR-REP-03: proyecta lote, cantidad, vencimiento y días restantes', () => {
+  it('FR-REP-03: proyecta lote, cantidad, vencimiento, días, proveedor y precios', () => {
     const rows = mapExpiringBatches([expiring()])
 
     expect(rows[0]).toMatchObject({
+      batchId: 31,
+      productId: 11,
       productName: 'Leche entera 1L',
       batchLabel: 'B-LEC-001',
+      supplierName: 'Distribuidora Oriente',
       quantity: 4,
+      quantityLabel: formatUnits(4),
+      costPriceLabel: formatMoney('180.00'),
+      sellingPriceLabel: formatMoney('250.00'),
       expiresAt: formatDate('2026-12-14'),
       daysRemaining: 3,
       daysLabel: '3 días restantes',
@@ -101,10 +121,13 @@ describe('mapExpiringBatches', () => {
     expect(later.urgency).toBe('soon')
   })
 
-  it('FR-REP-03: usa — cuando el lote no tiene número', () => {
-    const rows = mapExpiringBatches([expiring({ batch_number: null })])
+  it('FR-REP-03: usa — cuando el lote no tiene número ni proveedor', () => {
+    const rows = mapExpiringBatches([
+      expiring({ batch_number: null, supplier: null }),
+    ])
 
     expect(rows[0].batchLabel).toBe('—')
+    expect(rows[0].supplierName).toBeNull()
   })
 })
 
@@ -207,5 +230,117 @@ describe('mapSalesPerformance', () => {
 
     expect(model.daily).toEqual([])
     expect(model.records).toEqual([])
+  })
+})
+
+function pickerBatch(overrides: Partial<BatchPickerDto> = {}): BatchPickerDto {
+  return {
+    id: 7,
+    batch_number: 'B-LEC-001',
+    current_quantity: 14,
+    expiration_date: '2026-12-31',
+    received_date: '2026-12-01T09:00:00',
+    ...overrides,
+  }
+}
+
+describe('mapBatchPicker', () => {
+  it('FR-REP-07: proyecta solo los campos del lote que devuelve la API', () => {
+    const page = mapBatchPicker({
+      success: true,
+      data: [pickerBatch()],
+      pagination: {
+        page: 1,
+        page_size: 20,
+        total_items: 1,
+        total_pages: 1,
+        has_next: false,
+        has_previous: false,
+      },
+    })
+
+    expect(page.items).toEqual([
+      {
+        id: 7,
+        batchLabel: 'B-LEC-001',
+        currentQuantity: 14,
+        expiresAt: formatDate('2026-12-31'),
+        receivedAt: formatDateTime('2026-12-01T09:00:00'),
+      },
+    ])
+    expect(page.pagination.totalItems).toBe(1)
+  })
+
+  it('FR-REP-07: usa el ID cuando el lote no tiene número', () => {
+    const page = mapBatchPicker({
+      success: true,
+      data: [pickerBatch({ batch_number: null, expiration_date: null })],
+      pagination: {
+        page: 1,
+        page_size: 20,
+        total_items: 1,
+        total_pages: 1,
+        has_next: false,
+        has_previous: false,
+      },
+    })
+
+    expect(page.items[0].batchLabel).toBe('#7')
+    expect(page.items[0].expiresAt).toBeNull()
+  })
+})
+
+describe('mapBatchAuditReport', () => {
+  it('FR-REP-07: calcula el saldo corrido desde la cantidad inicial', () => {
+    const report: BatchAuditReportDto = {
+      batch_id: 7,
+      product_name: 'Leche entera 1L',
+      batch_number: 'B-LEC-001',
+      initial_quantity: 60,
+      current_quantity: 44,
+      audit_trail: [
+        {
+          performed_at: '2026-12-10T09:30:00',
+          type: 'IN',
+          quantity_change: 60,
+          user_id: 1,
+          sale_id: null,
+          loss_id: null,
+          notes: 'Recepción',
+        },
+        {
+          performed_at: '2026-12-11T11:00:00',
+          type: 'OUT',
+          quantity_change: -10,
+          user_id: 2,
+          sale_id: 9,
+          loss_id: null,
+          notes: null,
+        },
+        {
+          performed_at: '2026-12-12T08:00:00',
+          type: 'LOSS',
+          quantity_change: -6,
+          user_id: 2,
+          sale_id: null,
+          loss_id: 4,
+          notes: 'Envase roto',
+        },
+      ],
+    }
+
+    const rows = mapBatchAuditReport(report)
+
+    expect(rows.map((row) => row.balanceLabel)).toEqual(['60', '50', '44'])
+    expect(rows.map((row) => row.typeLabel)).toEqual([
+      'Entrada',
+      'Salida',
+      'Pérdida',
+    ])
+    expect(rows[0]).toMatchObject({
+      performedAt: formatDateTime('2026-12-10T09:30:00'),
+      quantityLabel: '+60',
+      notes: 'Recepción',
+    })
   })
 })
